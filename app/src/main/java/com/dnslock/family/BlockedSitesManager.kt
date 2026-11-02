@@ -33,9 +33,10 @@ object BlockedSitesManager {
     }
 
     /**
-     * Returns the blocked domain that matches the given address-bar text, or null.
-     * The text may be a full URL ("https://m.youtube.com/watch?v=..."), a bare
-     * host, or a partial input the user is typing.
+     * Returns the blocked domain that matches the host of the given address-bar
+     * text, or null. The text may be a full URL ("https://m.youtube.com/watch?v=...")
+     * or a bare host. Only the host counts, so a blocked domain that merely appears
+     * in a path or query (e.g. a search for it) does not match.
      */
     fun findMatchingDomain(context: Context, addressBarText: String?): String? {
         val text = addressBarText?.trim().orEmpty()
@@ -44,15 +45,8 @@ object BlockedSitesManager {
         val blocked = readDomains(context)
         if (blocked.isEmpty()) return null
 
-        val host = extractHost(text)
-        val haystacks = buildList {
-            add(text.lowercase())
-            host?.let { add(it) }
-        }
-
-        return blocked.firstOrNull { domain ->
-            haystacks.any { hostMatches(domain, it) }
-        }
+        val host = extractHost(text) ?: return null
+        return blocked.firstOrNull { domain -> hostMatches(domain, host) }
     }
 
     /**
@@ -104,8 +98,8 @@ object BlockedSitesManager {
 
     /**
      * True when [candidateHost] equals the blocked domain or is a subdomain of it
-     * (e.g. blocked "youtube.com" matches "m.youtube.com"). Falls back to a
-     * substring check for partial/typed text without a clean host.
+     * (e.g. blocked "youtube.com" matches "m.youtube.com"). A blocked entry without
+     * a dot (e.g. "reddit") matches any host that has it as a label.
      */
     private fun hostMatches(blockedDomain: String, candidateHost: String): Boolean {
         val blocked = blockedDomain.removePrefix("www.").trim('.').lowercase()
@@ -115,8 +109,8 @@ object BlockedSitesManager {
         if (candidate == blocked) return true
         if (candidate.endsWith(".$blocked")) return true
 
-        // Handle typed text / URLs where candidate still contains the domain.
-        return candidate.contains(blocked)
+        if (!blocked.contains('.')) return candidate.split('.').contains(blocked)
+        return false
     }
 
     private fun readDomains(context: Context): MutableSet<String> {

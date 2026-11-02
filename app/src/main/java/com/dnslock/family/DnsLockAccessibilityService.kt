@@ -1184,93 +1184,79 @@ class DnsLockAccessibilityService : AccessibilityService() {
             (instagramEnabled && ShortFormBlockManager.isInstagramPackage(pkg))
         if (!relevant) return
 
-        if (inBrowser && isSoftKeyboardVisible()) return
-
-        val extraTexts = LinkedHashSet<String>()
-        event.text?.forEach { chunk ->
-            chunk?.toString()?.trim()?.takeIf { it.isNotEmpty() }?.let { extraTexts.add(it) }
-        }
-        event.contentDescription?.toString()?.trim()?.takeIf { it.isNotEmpty() }?.let {
-            extraTexts.add(it)
-        }
-
-        if (inBrowser) {
-            rootInActiveWindow?.let { root ->
-                try {
-                    if (root.packageName?.toString() == pkg) {
-                        collectUrlCandidatesFromRoot(root, pkg, extraTexts)
-                    }
-                } finally {
-                    root.recycle()
-                }
-            }
-        }
-
-        if (youtubeEnabled && extraTexts.any { ShortFormBlockManager.urlLooksLikeYoutubeShorts(it) }) {
-            dismissShortForm(pkg, inBrowser, ShortFormBlockManager.Kind.YOUTUBE_SHORTS)
-            return
-        }
-        if (instagramEnabled && extraTexts.any { ShortFormBlockManager.urlLooksLikeInstagramReels(it) }) {
-            dismissShortForm(pkg, inBrowser, ShortFormBlockManager.Kind.INSTAGRAM_REELS)
-            return
-        }
-
-        var detected = detectShortFormInRoot(
-            rootInActiveWindow,
-            pkg,
-            extraTexts,
-            youtubeEnabled,
-            instagramEnabled,
-            inBrowser
-        )
-        if (detected == null) {
-            windows?.forEach { window ->
-                if (detected != null) return@forEach
-                if (window.type != AccessibilityWindowInfo.TYPE_APPLICATION) return@forEach
-                val root = window.root ?: return@forEach
-                try {
-                    if (root.packageName?.toString() == pkg) {
-                        detected = ShortFormBlockManager.detectInTree(
-                            root = root,
-                            packageName = pkg,
-                            extraTexts = extraTexts,
-                            youtubeEnabled = youtubeEnabled,
-                            instagramEnabled = instagramEnabled,
-                            inBrowser = inBrowser
-                        )
-                    }
-                } finally {
-                    root.recycle()
-                }
-            }
+        val detected = if (inBrowser) {
+            detectShortFormInBrowser(pkg, youtubeEnabled, instagramEnabled)
+        } else {
+            detectShortFormInApp(pkg, youtubeEnabled, instagramEnabled)
         }
 
         val kind = detected ?: return
         dismissShortForm(pkg, inBrowser, kind)
     }
 
-    private fun detectShortFormInRoot(
-        root: AccessibilityNodeInfo?,
+    /**
+     * Only the address bar tells which page is loaded. Event text and page content
+     * can contain links to Shorts/Reels without one being open.
+     */
+    private fun detectShortFormInBrowser(
         pkg: String,
-        extraTexts: Collection<String>,
         youtubeEnabled: Boolean,
-        instagramEnabled: Boolean,
-        inBrowser: Boolean
+        instagramEnabled: Boolean
     ): ShortFormBlockManager.Kind? {
-        root ?: return null
-        return try {
-            if (root.packageName?.toString() != pkg) return null
-            ShortFormBlockManager.detectInTree(
-                root = root,
-                packageName = pkg,
-                extraTexts = extraTexts,
-                youtubeEnabled = youtubeEnabled,
-                instagramEnabled = instagramEnabled,
-                inBrowser = inBrowser
-            )
-        } finally {
-            root.recycle()
+        if (isSoftKeyboardVisible()) return null
+
+        val urlBarTexts = LinkedHashSet<String>()
+        val collectState = UrlCollectState()
+        rootInActiveWindow?.let { root ->
+            try {
+                if (root.packageName?.toString() == pkg) {
+                    collectUrlCandidatesFromRoot(root, pkg, urlBarTexts, collectState)
+                }
+            } finally {
+                root.recycle()
+            }
         }
+        if (urlBarTexts.isEmpty()) urlBarTexts.addAll(collectState.fallbackUrlTexts)
+
+        // Typed text and omnibox suggestions are not a loaded page.
+        if (collectState.suggestionVisible || collectState.addressBarEditing) return null
+
+        return ShortFormBlockManager.detectInAddressBar(urlBarTexts, youtubeEnabled, instagramEnabled)
+    }
+
+    private fun detectShortFormInApp(
+        pkg: String,
+        youtubeEnabled: Boolean,
+        instagramEnabled: Boolean
+    ): ShortFormBlockManager.Kind? {
+        val metrics = resources.displayMetrics
+        val detectIn = { root: AccessibilityNodeInfo ->
+            try {
+                if (root.packageName?.toString() == pkg) {
+                    ShortFormBlockManager.detectInApp(
+                        root = root,
+                        packageName = pkg,
+                        youtubeEnabled = youtubeEnabled,
+                        instagramEnabled = instagramEnabled,
+                        screenWidth = metrics.widthPixels,
+                        screenHeight = metrics.heightPixels
+                    )
+                } else {
+                    null
+                }
+            } finally {
+                root.recycle()
+            }
+        }
+
+        rootInActiveWindow?.let { root -> detectIn(root)?.let { return it } }
+
+        windows?.forEach { window ->
+            if (window.type != AccessibilityWindowInfo.TYPE_APPLICATION) return@forEach
+            val root = window.root ?: return@forEach
+            detectIn(root)?.let { return it }
+        }
+        return null
     }
 
     private fun dismissShortForm(
@@ -1351,29 +1337,35 @@ class DnsLockAccessibilityService : AccessibilityService() {
             }
         }
 
+        if (urlBarTexts.isEmpty()) urlBarTexts.addAll(collectState.fallbackUrlTexts)
+
         // Suggestion rows and in-progress typing are not a committed navigation.
+        // Event text is only used for keywords: it can come from in-page links,
+        // focused views or dialogs, so it never decides which site is loaded.
+        val searchTexts = LinkedHashSet<String>(urlBarTexts)
         if (!sourceIsSuggestion && !collectState.suggestionVisible) {
-            urlBarTexts.addAll(eventTexts)
+            searchTexts.addAll(eventTexts)
         }
 
-        if (urlBarTexts.isEmpty() && collectState.committedQueries.isEmpty()) return
+        if (searchTexts.isEmpty() && collectState.committedQueries.isEmpty()) return
 
+        val addressBarSettled = !collectState.suggestionVisible && !collectState.addressBarEditing
         val keywordTexts = LinkedHashSet<String>()
-        if (!collectState.suggestionVisible && !collectState.addressBarEditing) {
+        if (addressBarSettled) {
             keywordTexts.addAll(collectState.committedQueries)
-            for (text in urlBarTexts) {
+            for (text in searchTexts) {
                 if (isSubmittedSearchText(text)) keywordTexts.add(text)
             }
         }
 
-        val urlBarHost = urlBarTexts.firstNotNullOfOrNull {
+        val urlBarHost = searchTexts.firstNotNullOfOrNull {
             BlockedSitesManager.extractHostPublic(it)
         }
         if (urlBarHost != null && BlockedSitesManager.isSafeRedirectHost(urlBarHost)) {
             // On Google itself: only block keywords in a submitted search, not the homepage
             // and not omnibox suggestions.
             if (keywordTexts.isEmpty()) return
-            val submittedSearch = looksLikeGoogleSearchOrPath(urlBarTexts) ||
+            val submittedSearch = looksLikeGoogleSearchOrPath(searchTexts) ||
                 collectState.committedQueries.isNotEmpty()
             if (!submittedSearch) return
 
@@ -1386,8 +1378,10 @@ class DnsLockAccessibilityService : AccessibilityService() {
             return
         }
 
-        val matchedDomain = if (urlBarTexts.any { looksLikeUrlOrHost(it) }) {
-            urlBarTexts.firstNotNullOfOrNull {
+        // Only the URL the address bar shows once navigation is committed, not text
+        // the user is typing or an omnibox suggestion.
+        val matchedDomain = if (addressBarSettled) {
+            urlBarTexts.filter { looksLikeUrlOrHost(it) }.firstNotNullOfOrNull {
                 BlockedSitesManager.findMatchingDomain(this, it)
             }
         } else {
@@ -1675,6 +1669,9 @@ class DnsLockAccessibilityService : AccessibilityService() {
 
         if (isAddressBarNode(node)) {
             noteAddressBarNode(node, out, state)
+        } else if (isToolbarUrlTextNode(node)) {
+            val text = node.text?.toString()?.trim().orEmpty()
+            (state?.fallbackUrlTexts ?: out).add(text)
         }
 
         for (i in 0 until node.childCount) {
@@ -1721,14 +1718,43 @@ class DnsLockAccessibilityService : AccessibilityService() {
                 return true
             }
         }
+        return false
+    }
 
-        if (!node.isEditable && isInTopToolbarBand(node)) {
-            val text = node.text?.toString()?.trim().orEmpty()
-            if (text.isNotEmpty() && text.length < 500 && looksLikeUrlOrHost(text)) {
+    /**
+     * Fallback for browsers whose address bar has no recognizable id: a read-only
+     * URL-like label inside the top toolbar. Only used when no real address bar is
+     * found, and never for URL text in lists (history, tab switcher, feed cards).
+     */
+    private fun isToolbarUrlTextNode(node: AccessibilityNodeInfo): Boolean {
+        if (node.isEditable || node.isPassword) return false
+        if (!isInTopToolbarBand(node)) return false
+        val text = node.text?.toString()?.trim().orEmpty()
+        if (text.isEmpty() || text.length >= 500 || !looksLikeUrlOrHost(text)) return false
+        return hasToolbarAncestor(node)
+    }
+
+    private fun isToolbarNode(node: AccessibilityNodeInfo): Boolean {
+        val id = node.viewIdResourceName.orEmpty().substringAfterLast('/').lowercase()
+        val cls = node.className?.toString().orEmpty()
+        return cls.contains("Toolbar") || id.contains("toolbar")
+    }
+
+    private fun hasToolbarAncestor(node: AccessibilityNodeInfo): Boolean {
+        var parent = node.parent ?: return false
+        var depth = 0
+        while (true) {
+            val matches = isToolbarNode(parent)
+            val next = if (depth < 6) parent.parent else null
+            parent.recycle()
+            if (matches) {
+                next?.recycle()
                 return true
             }
+            if (next == null) return false
+            parent = next
+            depth++
         }
-        return false
     }
 
     private fun looksLikeUrlBarViewId(viewId: String): Boolean {
@@ -2008,6 +2034,8 @@ class DnsLockAccessibilityService : AccessibilityService() {
 
     private class UrlCollectState {
         val committedQueries = LinkedHashSet<String>()
+        // Weak address-bar matches; only used when no real address bar was found.
+        val fallbackUrlTexts = LinkedHashSet<String>()
         var addressBarEditing = false
         var suggestionVisible = false
     }
