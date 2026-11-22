@@ -3,9 +3,11 @@ package com.dnslock.family
 import android.content.Context
 import android.text.InputFilter
 import android.text.InputType
+import android.view.View
 import android.view.ViewGroup
 import android.widget.EditText
 import android.widget.LinearLayout
+import android.widget.TextView
 import android.widget.Toast
 import androidx.appcompat.app.AlertDialog
 
@@ -25,6 +27,98 @@ object PasswordDialog {
                 Toast.makeText(context, R.string.password_incorrect, Toast.LENGTH_SHORT).show()
             }
         }
+    }
+
+    /**
+     * Asks for the password (when one is set) and a free-text reason in one
+     * dialog. The dialog stays open until both are valid or the user cancels;
+     * [onSuccess] receives the trimmed reason.
+     */
+    fun showVerifyWithReason(
+        context: Context,
+        title: String,
+        reasonHint: String,
+        onSuccess: (reason: String) -> Unit,
+        onCancel: (() -> Unit)? = null
+    ) {
+        val needsPassword = PasswordManager.isPasswordSet(context)
+        val density = context.resources.displayMetrics.density
+        val padding = (24 * density).toInt()
+        val gap = (8 * density).toInt()
+
+        val container = LinearLayout(context).apply {
+            orientation = LinearLayout.VERTICAL
+            setPadding(padding, padding / 2, padding, 0)
+        }
+        val message = TextView(context).apply {
+            text = context.getString(
+                if (needsPassword) R.string.app_timer_change_message
+                else R.string.app_timer_change_message_no_password
+            )
+        }
+        container.addView(message)
+
+        val passwordInput = if (needsPassword) {
+            createPasswordInput(context, R.string.password_hint).also {
+                container.addView(it, LinearLayout.LayoutParams(
+                    LinearLayout.LayoutParams.MATCH_PARENT,
+                    LinearLayout.LayoutParams.WRAP_CONTENT
+                ).apply { topMargin = gap })
+            }
+        } else {
+            null
+        }
+
+        val reasonInput = EditText(context).apply {
+            hint = reasonHint
+            inputType = InputType.TYPE_CLASS_TEXT or
+                InputType.TYPE_TEXT_FLAG_MULTI_LINE or
+                InputType.TYPE_TEXT_FLAG_CAP_SENTENCES
+            minLines = 2
+            maxLines = 4
+            filters = arrayOf(InputFilter.LengthFilter(MAX_REASON_LENGTH))
+        }
+        container.addView(reasonInput, LinearLayout.LayoutParams(
+            LinearLayout.LayoutParams.MATCH_PARENT,
+            LinearLayout.LayoutParams.WRAP_CONTENT
+        ).apply { topMargin = gap })
+
+        val dialog = AlertDialog.Builder(context)
+            .setTitle(title)
+            .setView(container)
+            .setPositiveButton(R.string.password_confirm, null)
+            .setNegativeButton(android.R.string.cancel) { _, _ -> onCancel?.invoke() }
+            .setOnCancelListener { onCancel?.invoke() }
+            .create()
+
+        dialog.setOnShowListener {
+            // Override the click so invalid input keeps the dialog open.
+            dialog.getButton(AlertDialog.BUTTON_POSITIVE).setOnClickListener {
+                val reason = reasonInput.text.toString().trim()
+                when {
+                    passwordInput != null &&
+                        !PasswordManager.verifyPassword(context, passwordInput.text.toString()) -> {
+                        passwordInput.text.clear()
+                        passwordInput.requestFocus()
+                        Toast.makeText(context, R.string.password_incorrect, Toast.LENGTH_SHORT).show()
+                    }
+                    reason.length < MIN_REASON_LENGTH -> {
+                        reasonInput.requestFocus()
+                        Toast.makeText(
+                            context,
+                            context.getString(R.string.app_timer_change_reason_too_short, MIN_REASON_LENGTH),
+                            Toast.LENGTH_SHORT
+                        ).show()
+                    }
+                    else -> {
+                        dialog.dismiss()
+                        onSuccess(reason)
+                    }
+                }
+            }
+        }
+        dialog.show()
+        (passwordInput ?: reasonInput).requestFocus()
     }
 
     fun showSetPassword(context: Context, onSuccess: () -> Unit) {
@@ -81,7 +175,7 @@ object PasswordDialog {
     private fun showDialog(
         context: Context,
         title: String,
-        content: android.view.View,
+        content: View,
         onCancel: (() -> Unit)?,
         onConfirm: () -> Unit
     ) {
@@ -106,4 +200,7 @@ object PasswordDialog {
                 LinearLayout.LayoutParams.WRAP_CONTENT
             )
         }
+
+    private const val MIN_REASON_LENGTH = 10
+    private const val MAX_REASON_LENGTH = 300
 }

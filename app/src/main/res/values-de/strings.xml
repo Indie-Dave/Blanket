@@ -90,8 +90,8 @@
     <string name="dns_browser_blocked_reason">Das Ändern von DNS im Browser ist nicht erlaubt, solange der Schutz aktiv ist.</string>
 
     <string name="app_timers_title">App-Timer</string>
-    <string name="app_timers_home_summary">Tägliches Zeitlimit oder Sperre zu bestimmten Uhrzeiten. Kein Passwort nötig — jederzeit ändern.</string>
-    <string name="app_timers_summary">App wählen, um ein Tageslimit und optionale Sperrzeiten zu setzen. Verbleibende Zeit ist immer Limit minus heutige Nutzungszeit vom Telefon (dieselbe Quelle wie Digital Wellbeing). Ist das Limit erreicht oder eine Sperrzeit aktiv, schließt Blanket die App. Tages-Timer werden um Mitternacht zurückgesetzt. Kein Passwort nötig.</string>
+    <string name="app_timers_home_summary">Tägliches Zeitlimit oder Sperre zu bestimmten Uhrzeiten. Ändern eines bestehenden Timers erfordert Passwort und Begründung.</string>
+    <string name="app_timers_summary">App wählen, um ein Tageslimit und optionale Sperrzeiten zu setzen. Verbleibende Zeit ist immer Limit minus heutige Nutzungszeit vom Telefon (dieselbe Quelle wie Digital Wellbeing). Ist das Limit erreicht oder eine Sperrzeit aktiv, schließt Blanket die App. Tages-Timer werden um Mitternacht zurückgesetzt. Neue Timer sind frei setzbar; Ändern oder Entfernen erfordert Passwort und Begründung.</string>
     <string name="app_timers_search_hint">Apps suchen</string>
     <string name="manage_app_timers">App-Timer verwalten</string>
     <string name="open_usage_access_settings">Nutzungszugriff aktivieren</string>
@@ -123,6 +123,11 @@
     <string name="app_timer_saved_with_schedule">Timer für %1$s auf %2$s pro Tag gesetzt · sperrt %3$s</string>
     <string name="app_timer_block_window_same_time">Start- und Endzeit müssen unterschiedlich sein</string>
     <string name="app_timer_block_window_limit">Es sind höchstens 12 Zeiträume möglich</string>
+    <string name="app_timer_change_title">Timer für %1$s ändern</string>
+    <string name="app_timer_change_message">Passwort und Grund eingeben, um diesen Timer zu ändern.</string>
+    <string name="app_timer_change_message_no_password">Grund eingeben, um diesen Timer zu ändern.</string>
+    <string name="app_timer_change_reason_hint">Warum änderst du diesen Timer?</string>
+    <string name="app_timer_change_reason_too_short">Bitte einen Grund eingeben (mindestens %1$d Zeichen)</string>
     <string name="short_form_title">Kurzvideos</string>
     <string name="short_form_summary">Sperrt YouTube Shorts und Instagram Reels in den Apps und im Browser. Jederzeit änderbar — kein Passwort nötig.</string>
     <string name="block_youtube_shorts">YouTube Shorts sperren</string>

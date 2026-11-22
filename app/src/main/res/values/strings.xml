@@ -90,8 +90,8 @@
     <string name="dns_browser_blocked_reason">Changing DNS in the browser is not allowed while protection is active.</string>
 
     <string name="app_timers_title">App timers</string>
-    <string name="app_timers_home_summary">Set a daily time limit or block apps during certain hours. No password required — change anytime.</string>
-    <string name="app_timers_summary">Pick an app to set a daily limit and optional blocked times. Remaining time is always your limit minus today\'s screen time from the phone (same source as Digital Wellbeing). When the limit is reached or a blocked time starts, Blanket closes the app. Daily timers reset at midnight. No password needed.</string>
+    <string name="app_timers_home_summary">Set a daily time limit or block apps during certain hours. Changing an existing timer needs the password and a reason.</string>
+    <string name="app_timers_summary">Pick an app to set a daily limit and optional blocked times. Remaining time is always your limit minus today\'s screen time from the phone (same source as Digital Wellbeing). When the limit is reached or a blocked time starts, Blanket closes the app. Daily timers reset at midnight. Setting a new timer is free; changing or removing an existing one needs the password and a reason.</string>
     <string name="app_timers_search_hint">Search apps</string>
     <string name="manage_app_timers">Manage app timers</string>
     <string name="open_usage_access_settings">Enable usage access</string>
@@ -124,6 +124,12 @@
     <string name="app_timer_saved_with_schedule">Timer for %1$s set to %2$s per day · blocks %3$s</string>
     <string name="app_timer_block_window_same_time">Start and end time must be different</string>
     <string name="app_timer_block_window_limit">You can add up to 12 time blocks</string>
+    <string name="app_timer_change_title">Change timer for %1$s</string>
+    <string name="app_timer_change_message">Enter your password and a reason to change this timer.</string>
+    <string name="app_timer_change_message_no_password">Enter a reason to change this timer.</string>
+    <string name="app_timer_change_reason_hint">Why are you changing this timer?</string>
+    <string name="app_timer_change_reason_doomscroll_hint" translatable="false">Stop doomscrolling 😉</string>
+    <string name="app_timer_change_reason_too_short">Please enter a reason (at least %1$d characters)</string>
     <string name="short_form_title">Short videos</string>
     <string name="short_form_summary">Blocks YouTube Shorts and Instagram Reels in the apps and in the browser. Change these anytime — no password required.</string>
     <string name="block_youtube_shorts">Block YouTube Shorts</string>

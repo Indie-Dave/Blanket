@@ -224,43 +224,102 @@ class AppTimersActivity : AppCompatActivity() {
                     return@setPositiveButton
                 }
 
-                if (total <= 0) {
-                    AppTimersManager.removeLimit(this, entry.packageName)
-                } else {
-                    AppTimersManager.setLimitMinutes(this, entry.packageName, total)
-                }
-                AppTimersManager.setBlockWindows(this, entry.packageName, cleaned)
+                val newLimit = total.coerceAtLeast(0)
+                val unchanged = newLimit == entry.limitMinutes.coerceAtLeast(0) &&
+                    cleaned.distinct() == entry.blockWindows
+                if (unchanged) return@setPositiveButton
 
-                val toast = when {
-                    total <= 0 && cleaned.isEmpty() -> getString(R.string.app_timer_removed)
-                    total <= 0 -> getString(
-                        R.string.app_timer_schedule_saved,
-                        entry.label,
-                        AppTimersManager.formatWindows(this, cleaned)
-                    )
-                    cleaned.isEmpty() -> getString(
-                        R.string.app_timer_saved,
-                        entry.label,
-                        AppTimersManager.formatDuration(total)
-                    )
-                    else -> getString(
-                        R.string.app_timer_saved_with_schedule,
-                        entry.label,
-                        AppTimersManager.formatDuration(total),
-                        AppTimersManager.formatWindows(this, cleaned)
-                    )
+                requireChangeApproval(entry, newLimit, cleaned.distinct().size) {
+                    saveTimer(entry, newLimit, cleaned)
                 }
-                Toast.makeText(this, toast, Toast.LENGTH_SHORT).show()
-                rebuildFromCache()
             }
             .setNeutralButton(R.string.remove_app_timer) { _, _ ->
-                AppTimersManager.removeLimit(this, entry.packageName)
-                AppTimersManager.setBlockWindows(this, entry.packageName, emptyList())
-                Toast.makeText(this, R.string.app_timer_removed, Toast.LENGTH_SHORT).show()
-                rebuildFromCache()
+                if (!entry.hasRestrictions) return@setNeutralButton
+                requireChangeApproval(entry, 0, 0) {
+                    AppTimersManager.removeLimit(this, entry.packageName)
+                    AppTimersManager.setBlockWindows(this, entry.packageName, emptyList())
+                    Toast.makeText(this, R.string.app_timer_removed, Toast.LENGTH_SHORT).show()
+                    rebuildFromCache()
+                }
             }
             .setNegativeButton(android.R.string.cancel, null)
             .show()
+    }
+
+    /**
+     * Setting a timer on an app without one is free. Changing or removing an
+     * existing timer needs the password (when set) and a reason.
+     */
+    private fun requireChangeApproval(
+        entry: AppTimersManager.AppTimerEntry,
+        newLimitMinutes: Int,
+        newWindowCount: Int,
+        onApproved: () -> Unit
+    ) {
+        if (!entry.hasRestrictions) {
+            onApproved()
+            return
+        }
+        val reasonHint = if (AppTimersManager.isDoomscrollApp(entry.packageName)) {
+            getString(R.string.app_timer_change_reason_doomscroll_hint)
+        } else {
+            getString(R.string.app_timer_change_reason_hint)
+        }
+        PasswordDialog.showVerifyWithReason(
+            context = this,
+            title = getString(R.string.app_timer_change_title, entry.label),
+            reasonHint = reasonHint,
+            onSuccess = { reason ->
+                AppTimersManager.logChange(
+                    this,
+                    AppTimersManager.ChangeLogEntry(
+                        timestampMs = System.currentTimeMillis(),
+                        packageName = entry.packageName,
+                        reason = reason,
+                        oldLimitMinutes = entry.limitMinutes.coerceAtLeast(0),
+                        newLimitMinutes = newLimitMinutes,
+                        oldWindowCount = entry.blockWindows.size,
+                        newWindowCount = newWindowCount
+                    )
+                )
+                onApproved()
+            }
+        )
+    }
+
+    private fun saveTimer(
+        entry: AppTimersManager.AppTimerEntry,
+        total: Int,
+        cleaned: List<AppTimersManager.BlockWindow>
+    ) {
+        if (total <= 0) {
+            AppTimersManager.removeLimit(this, entry.packageName)
+        } else {
+            AppTimersManager.setLimitMinutes(this, entry.packageName, total)
+        }
+        AppTimersManager.setBlockWindows(this, entry.packageName, cleaned)
+
+        val toast = when {
+            total <= 0 && cleaned.isEmpty() -> getString(R.string.app_timer_removed)
+            total <= 0 -> getString(
+                R.string.app_timer_schedule_saved,
+                entry.label,
+                AppTimersManager.formatWindows(this, cleaned)
+            )
+            cleaned.isEmpty() -> getString(
+                R.string.app_timer_saved,
+                entry.label,
+                AppTimersManager.formatDuration(total)
+            )
+            else -> getString(
+                R.string.app_timer_saved_with_schedule,
+                entry.label,
+                AppTimersManager.formatDuration(total),
+                AppTimersManager.formatWindows(this, cleaned)
+            )
+        }
+        Toast.makeText(this, toast, Toast.LENGTH_SHORT).show()
+        rebuildFromCache()
     }
 
     private fun bindBlockWindows(

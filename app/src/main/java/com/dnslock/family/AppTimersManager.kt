@@ -10,8 +10,9 @@ import java.util.Calendar
 
 /**
  * Daily per-app usage limits (Digital Wellbeing–style) and optional complete
- * block windows. Timers and schedules can be set and changed freely without
- * a password.
+ * block windows. New timers can be set freely; changing or removing an
+ * existing timer needs the password (when set) and a reason, which is kept in
+ * a small change log.
  */
 object AppTimersManager {
 
@@ -20,6 +21,8 @@ object AppTimersManager {
     private const val KEY_WINDOWS_JSON = "windows_json"
     private const val KEY_EXCLUDED_IDLE_JSON = "excluded_idle_json"
     private const val KEY_EXCLUDED_IDLE_DAY = "excluded_idle_day"
+    private const val KEY_CHANGE_LOG_JSON = "change_log_json"
+    private const val MAX_CHANGE_LOG_ENTRIES = 100
     private const val MINUTES_PER_DAY = 24 * 60
 
     data class BlockWindow(
@@ -60,6 +63,67 @@ object AppTimersManager {
 
         val isBlockedNow: Boolean
             get() = blockWindows.any { it.contains(currentMinutesOfDay()) }
+    }
+
+    data class ChangeLogEntry(
+        val timestampMs: Long,
+        val packageName: String,
+        val reason: String,
+        val oldLimitMinutes: Int,
+        val newLimitMinutes: Int,
+        val oldWindowCount: Int,
+        val newWindowCount: Int
+    )
+
+    /** Package names that get the "stop doomscrolling" nudge when changing a timer. */
+    fun isDoomscrollApp(packageName: String): Boolean =
+        packageName in ShortFormBlockManager.YOUTUBE_PACKAGES ||
+            packageName in ShortFormBlockManager.INSTAGRAM_PACKAGES
+
+    fun logChange(context: Context, entry: ChangeLogEntry) {
+        val prefs = context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
+        val existing = try {
+            JSONArray(prefs.getString(KEY_CHANGE_LOG_JSON, null) ?: "[]")
+        } catch (_: Exception) {
+            JSONArray()
+        }
+        val updated = JSONArray()
+        updated.put(
+            JSONObject()
+                .put("t", entry.timestampMs)
+                .put("p", entry.packageName)
+                .put("r", entry.reason)
+                .put("ol", entry.oldLimitMinutes)
+                .put("nl", entry.newLimitMinutes)
+                .put("ow", entry.oldWindowCount)
+                .put("nw", entry.newWindowCount)
+        )
+        for (i in 0 until minOf(existing.length(), MAX_CHANGE_LOG_ENTRIES - 1)) {
+            existing.optJSONObject(i)?.let { updated.put(it) }
+        }
+        prefs.edit().putString(KEY_CHANGE_LOG_JSON, updated.toString()).apply()
+    }
+
+    /** Most recent first. */
+    fun getChangeLog(context: Context): List<ChangeLogEntry> {
+        val prefs = context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
+        val arr = try {
+            JSONArray(prefs.getString(KEY_CHANGE_LOG_JSON, null) ?: return emptyList())
+        } catch (_: Exception) {
+            return emptyList()
+        }
+        return (0 until arr.length()).mapNotNull { i ->
+            val obj = arr.optJSONObject(i) ?: return@mapNotNull null
+            ChangeLogEntry(
+                timestampMs = obj.optLong("t"),
+                packageName = obj.optString("p"),
+                reason = obj.optString("r"),
+                oldLimitMinutes = obj.optInt("ol"),
+                newLimitMinutes = obj.optInt("nl"),
+                oldWindowCount = obj.optInt("ow"),
+                newWindowCount = obj.optInt("nw")
+            )
+        }
     }
 
     fun getLimitMinutes(context: Context, packageName: String): Int =
