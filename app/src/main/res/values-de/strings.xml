@@ -3,7 +3,7 @@
     <string name="dns_status_indicator">DNS-Statusanzeige</string>
     <string name="is_dns_set">Ist DNS gesetzt?</string>
     <string name="accessibility_service_description">
-        Minimiert die Einstellungen-App bei Netzwerk-DNS-Einstellungen automatisch, erzwingt System-DNS in Browsern, schließt gesperrte Apps und Webseiten, setzt App-Timer durch, sperrt Stichwörter im Browser, kann YouTube Shorts und Instagram Reels sperren und verhindert die Deinstallation und das zwangsweise Beenden von Blanket.
+        Minimiert die Einstellungen-App bei Netzwerk-DNS-Einstellungen automatisch, erzwingt System-DNS in Browsern, schließt gesperrte Apps und Webseiten, setzt App-Timer durch, sperrt Stichwörter im Browser, kann YouTube Shorts und Instagram Reels sperren, schützt ausgewählte Galerie-Alben mit Passwort und verhindert die Deinstallation und das zwangsweise Beenden von Blanket.
     </string>
     <string name="block_lists_title">Sperrlisten</string>
     <string name="block_lists_expand">Sperrlisten anzeigen</string>
@@ -130,6 +130,23 @@
     <string name="short_form_blocked_title">Kurzvideo gesperrt</string>
     <string name="youtube_shorts_blocked_reason">YouTube Shorts sind deaktiviert.</string>
     <string name="instagram_reels_blocked_reason">Instagram Reels sind deaktiviert.</string>
+
+    <string name="album_locks_title">Alben im Sicheren Ordner</string>
+    <string name="album_locks_summary">Gib Alben in der Galerie im Samsung Sicheren Ordner ein eigenes Passwort. Gib den Albumnamen genau so ein, wie ihn die Galerie anzeigt. Beim Öffnen fragt das Album nach seinem Passwort; es sperrt sich wieder, wenn der Bildschirm ausgeht oder du die Galerie verlässt. Hintergrundschutz (Bedienungshilfe) muss aktiv sein.</string>
+    <string name="album_locks_hint">Albumname (z. B. Privat)</string>
+    <string name="album_lock_add">Album mit Passwort sperren</string>
+    <string name="album_locks_empty">Keine gesperrten Alben</string>
+    <string name="album_lock_added">Album %1$s ist jetzt gesperrt</string>
+    <string name="album_lock_duplicate">Album %1$s ist bereits gesperrt</string>
+    <string name="album_lock_removed">Album %1$s ist nicht mehr gesperrt</string>
+    <string name="album_lock_password_changed">Passwort für %1$s geändert</string>
+    <string name="album_lock_change_password">Ändern</string>
+    <string name="album_lock_set_password_title">Passwort für Album \"%1$s\"</string>
+    <string name="album_lock_enter_current_password">Aktuelles Passwort für \"%1$s\"</string>
+    <string name="album_lock_overlay_title">Album gesperrt</string>
+    <string name="album_lock_overlay_message">Gib das Passwort für \"%1$s\" ein, um dieses Album anzusehen.</string>
+    <string name="album_lock_unlock">Entsperren</string>
+    <string name="album_lock_too_many_attempts">Zu viele falsche Versuche. Erneut versuchen in %1$d s.</string>
 
     <string name="app_timer_closed_title">Zeitlimit erreicht</string>
     <string name="app_timer_closed_reason">Das tägliche Zeitlimit für %1$s ist aufgebraucht. Ab morgen wieder verfügbar.</string>

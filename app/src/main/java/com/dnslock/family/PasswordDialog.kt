@@ -78,6 +78,55 @@ object PasswordDialog {
         }
     }
 
+    /** Asks for the current password of a locked album. */
+    fun showVerifyAlbum(context: Context, albumName: String, onSuccess: () -> Unit) {
+        val passwordInput = createPasswordInput(context, R.string.password_hint)
+        val title = context.getString(R.string.album_lock_enter_current_password, albumName)
+        showDialog(context, title, passwordInput, null) {
+            if (AlbumLockManager.verifyAlbumPassword(context, albumName, passwordInput.text.toString())) {
+                onSuccess()
+            } else {
+                Toast.makeText(context, R.string.password_incorrect, Toast.LENGTH_SHORT).show()
+            }
+        }
+    }
+
+    /** Sets a new password for [albumName] (locks it if it was not locked yet). */
+    fun showSetAlbumPassword(context: Context, albumName: String, onSuccess: () -> Unit) {
+        val container = LinearLayout(context).apply {
+            orientation = LinearLayout.VERTICAL
+            layoutParams = ViewGroup.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT,
+                ViewGroup.LayoutParams.WRAP_CONTENT
+            )
+        }
+        val passwordInput = createPasswordInput(context, R.string.password_hint)
+        val confirmInput = createPasswordInput(context, R.string.confirm_password_hint)
+        val margin = (8 * context.resources.displayMetrics.density).toInt()
+        container.addView(passwordInput)
+        container.addView(confirmInput, LinearLayout.LayoutParams(
+            LinearLayout.LayoutParams.MATCH_PARENT,
+            LinearLayout.LayoutParams.WRAP_CONTENT
+        ).apply { topMargin = margin })
+
+        val title = context.getString(R.string.album_lock_set_password_title, albumName)
+        showDialog(context, title, container, null) {
+            val password = passwordInput.text.toString()
+            val confirm = confirmInput.text.toString()
+            when {
+                !PasswordManager.isValidPassword(password) -> {
+                    Toast.makeText(context, R.string.password_invalid, Toast.LENGTH_SHORT).show()
+                }
+                password != confirm -> {
+                    Toast.makeText(context, R.string.password_mismatch, Toast.LENGTH_SHORT).show()
+                }
+                AlbumLockManager.setAlbumPassword(context, albumName, password) -> {
+                    onSuccess()
+                }
+            }
+        }
+    }
+
     private fun showDialog(
         context: Context,
         title: String,

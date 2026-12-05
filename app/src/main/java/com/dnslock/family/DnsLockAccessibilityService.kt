@@ -102,7 +102,6 @@ class DnsLockAccessibilityService : AccessibilityService() {
     private var redirectInProgress = false
     private var monitoredTimerPackage: String? = null
     private var timerSessionStartedAt = 0L
-    private var timerSessionBaselineUsageMs = 0L
     private var screenOnSegmentStartMs = 0L
     private var screenOnAccumulatedMs = 0L
     private var screenOffAtMs = 0L
@@ -112,6 +111,8 @@ class DnsLockAccessibilityService : AccessibilityService() {
     private var lastAppTimerEvalAt = 0L
     private var lastShortFormEvalAt = 0L
     private var lastShortFormBlockAt = 0L
+    private var lastAlbumLockEvalAt = 0L
+    private var albumLockSuppressUntil = 0L
 
     private val toolbarTitleViewIdSuffixes = listOf(
         "action_bar_title",
@@ -130,9 +131,16 @@ class DnsLockAccessibilityService : AccessibilityService() {
     private val screenReceiver = object : BroadcastReceiver() {
         override fun onReceive(context: Context?, intent: Intent?) {
             when (intent?.action) {
-                Intent.ACTION_SCREEN_OFF -> onTimerScreenOff()
+                Intent.ACTION_SCREEN_OFF -> {
+                    lockAllAlbums()
+                    UsageStatsHelper.invalidateCache()
+                    onTimerScreenOff()
+                }
                 Intent.ACTION_SCREEN_ON,
-                Intent.ACTION_USER_PRESENT -> onDeviceWoke()
+                Intent.ACTION_USER_PRESENT -> {
+                    UsageStatsHelper.invalidateCache()
+                    onDeviceWoke()
+                }
             }
         }
     }
@@ -147,6 +155,7 @@ class DnsLockAccessibilityService : AccessibilityService() {
     override fun onServiceConnected() {
         super.onServiceConnected()
         BrowserApps.preload(this)
+        AppTimersManager.clearLegacyUsageCorrections(this)
         val filter = IntentFilter().apply {
             addAction(Intent.ACTION_SCREEN_OFF)
             addAction(Intent.ACTION_SCREEN_ON)
@@ -166,6 +175,7 @@ class DnsLockAccessibilityService : AccessibilityService() {
         } catch (_: IllegalArgumentException) {
         }
         handler.removeCallbacksAndMessages(null)
+        lockAllAlbums()
         super.onDestroy()
     }
 
@@ -183,6 +193,7 @@ class DnsLockAccessibilityService : AccessibilityService() {
                 maybeBlockUninstall(event)
                 evaluateBlockedSite(event)
                 evaluateShortForm(event, force = true)
+                evaluateLockedAlbum(event, force = true)
                 blockBrowserDnsScreen(fromRecheck = false)
             }
             AccessibilityEvent.TYPE_WINDOWS_CHANGED -> {
@@ -197,6 +208,7 @@ class DnsLockAccessibilityService : AccessibilityService() {
                 maybeBlockUninstall(event)
                 evaluateBlockedSite(event)
                 evaluateShortForm(event, force = false)
+                evaluateLockedAlbum(event, force = false)
                 blockBrowserDnsScreen(fromRecheck = false)
             }
             AccessibilityEvent.TYPE_WINDOW_CONTENT_CHANGED,
@@ -206,6 +218,7 @@ class DnsLockAccessibilityService : AccessibilityService() {
                 maybeBlockUninstall(event)
                 evaluateBlockedSite(event)
                 evaluateShortForm(event, force = false)
+                evaluateLockedAlbum(event, force = false)
                 // Fragment navigations often only emit content/focus changes.
                 blockBrowserDnsScreen(fromRecheck = false)
             }
@@ -314,7 +327,6 @@ class DnsLockAccessibilityService : AccessibilityService() {
             if (monitoredTimerPackage != pkg) {
                 monitoredTimerPackage = pkg
                 timerSessionStartedAt = 0L
-                timerSessionBaselineUsageMs = 0L
             }
             if (!maybeDismissScheduleBlockedApp(pkg)) {
                 scheduleAppTimerRecheck(APP_TIMER_TICK_MS)
@@ -327,7 +339,6 @@ class DnsLockAccessibilityService : AccessibilityService() {
                 AppTimerCountdownOverlay.stop()
                 monitoredTimerPackage = pkg
                 timerSessionStartedAt = 0L
-                timerSessionBaselineUsageMs = 0L
             }
             scheduleAppTimerRecheck(APP_TIMER_TICK_MS)
             return
@@ -347,7 +358,7 @@ class DnsLockAccessibilityService : AccessibilityService() {
         resumeTimerSegment()
 
         if (!UsageStatsHelper.hasUsageAccess(this)) {
-            beginTimerSessionIfNeeded(pkg, 0L)
+            beginTimerSessionIfNeeded(pkg)
             startOrRefreshCountdown(pkg)
             scheduleAppTimerRecheck(APP_TIMER_TICK_MS)
             return
@@ -358,9 +369,11 @@ class DnsLockAccessibilityService : AccessibilityService() {
         val forceRefresh = monitoredTimerPackage != pkg ||
             !fromRecheck ||
             now - lastUsageStatsRefreshAt >= USAGE_STATS_REFRESH_MS
-        val systemUsedToday = UsageStatsHelper.getTodayUsageMs(this, pkg, forceRefresh = forceRefresh)
-        if (forceRefresh) lastUsageStatsRefreshAt = now
-        beginTimerSessionIfNeeded(pkg, systemUsedToday)
+        if (forceRefresh) {
+            UsageStatsHelper.getTodayUsageMs(this, pkg, forceRefresh = true)
+            lastUsageStatsRefreshAt = now
+        }
+        beginTimerSessionIfNeeded(pkg)
 
         val remaining = liveRemainingMs(pkg)
         startOrRefreshCountdown(pkg)
@@ -431,70 +444,31 @@ class DnsLockAccessibilityService : AccessibilityService() {
         )
     }
 
-    private fun beginTimerSessionIfNeeded(pkg: String, systemUsedTodayMs: Long) {
-        if (monitoredTimerPackage == pkg && timerSessionStartedAt > 0L) {
-            // Keep baseline aligned with phone usage if stats report more time used.
-            // Screen-off time is excluded so it is not baked into the baseline.
-            val sessionElapsed = screenOnSessionElapsedMs()
-            val adjustedSystem = (
-                systemUsedTodayMs -
-                    AppTimersManager.screenOffOvercountMs(this, pkg) -
-                    sessionIdleMs()
-                ).coerceAtLeast(0L)
-            val impliedBaseline = (adjustedSystem - sessionElapsed).coerceAtLeast(0L)
-            if (impliedBaseline > timerSessionBaselineUsageMs) {
-                timerSessionBaselineUsageMs = impliedBaseline
-            }
-            return
-        }
+    private fun beginTimerSessionIfNeeded(pkg: String) {
+        if (monitoredTimerPackage == pkg && timerSessionStartedAt > 0L) return
         if (monitoredTimerPackage != null && monitoredTimerPackage != pkg) {
             // Don't tear down the overlay here — start() will replace it once for the new app.
-            persistScreenOffOvercount(monitoredTimerPackage!!)
             cancelScheduledClearAppTimer()
         }
         monitoredTimerPackage = pkg
         timerSessionStartedAt = System.currentTimeMillis()
-        // Baseline = already-used time from the phone, minus screen-off spans.
-        timerSessionBaselineUsageMs = (
-            systemUsedTodayMs - AppTimersManager.screenOffOvercountMs(this, pkg)
-            ).coerceAtLeast(0L)
         resetScreenOnAccounting()
         youtubeForceCloseAttempts = 0
     }
 
     /**
-     * If usage stats billed screen-off time for this visit, remember that extra
-     * so the next session does not count it again. No-op when stats paused
-     * correctly while the screen was off.
+     * remaining = timer limit − today's screen time for [pkg] as the phone
+     * records it (same number as Samsung Digital Wellbeing). Usage stats only
+     * count time while the screen is on, so nothing extra is subtracted here.
+     * Without Usage access, falls back to this visit's screen-on time.
      */
-    private fun persistScreenOffOvercount(pkg: String) {
-        if (timerSessionStartedAt <= 0L || timerSessionBaselineUsageMs < 0L) return
-        val gross = UsageStatsHelper.getTodayUsageMs(this, pkg, forceRefresh = true)
-        val already = AppTimersManager.screenOffOvercountMs(this, pkg)
-        val net = (gross - already).coerceAtLeast(0L)
-        val accounted = timerSessionBaselineUsageMs + screenOnSessionElapsedMs()
-        val over = (net - accounted).coerceAtLeast(0L)
-        AppTimersManager.addScreenOffOvercount(this, pkg, over)
-    }
-
     private fun liveRemainingMs(pkg: String): Long {
-        val sessionActive = timerSessionStartedAt > 0L
-        // While asleep or on the lock screen, ignore usage stats. They keep billing
-        // an open session through "now" and would jump the countdown by the sleep.
-        if (sessionActive && (isTimerStandby() || screenOffAtMs > 0L)) {
-            val limitMinutes = AppTimersManager.getLimitMinutes(this, pkg)
-            if (limitMinutes <= 0) return Long.MAX_VALUE
-            val used = timerSessionBaselineUsageMs + screenOnAccumulatedMs
-            return (limitMinutes * 60_000L - used).coerceAtLeast(0L)
-        }
+        val fallback = if (timerSessionStartedAt > 0L) screenOnSessionElapsedMs() else 0L
         return AppTimersManager.remainingMs(
             context = this,
             packageName = pkg,
-            sessionBaselineUsageMs = timerSessionBaselineUsageMs,
-            sessionStartedAtMs = timerSessionStartedAt,
             forceRefresh = false,
-            sessionElapsedOverrideMs = if (sessionActive) screenOnSessionElapsedMs() else -1L,
-            idleMsToExclude = if (sessionActive) sessionIdleMs() else 0L
+            fallbackUsedMs = fallback
         )
     }
 
@@ -583,16 +557,6 @@ class DnsLockAccessibilityService : AccessibilityService() {
         return screenOnAccumulatedMs + running
     }
 
-    /** Screen-off / lock-screen time during this visit, including an ongoing standby. */
-    private fun sessionIdleMs(): Long {
-        val ongoing = if (screenOffAtMs > 0L) {
-            (System.currentTimeMillis() - screenOffAtMs).coerceAtLeast(0L)
-        } else {
-            0L
-        }
-        return sessionScreenOffMs + ongoing
-    }
-
     private fun scheduleAppTimerRecheck(delayMs: Long) {
         handler.removeCallbacks(appTimerRecheckRunnable)
         handler.postDelayed(appTimerRecheckRunnable, delayMs)
@@ -608,11 +572,9 @@ class DnsLockAccessibilityService : AccessibilityService() {
     }
 
     private fun clearAppTimerMonitor() {
-        monitoredTimerPackage?.let { persistScreenOffOvercount(it) }
         cancelScheduledClearAppTimer()
         monitoredTimerPackage = null
         timerSessionStartedAt = 0L
-        timerSessionBaselineUsageMs = 0L
         screenOnSegmentStartMs = 0L
         screenOnAccumulatedMs = 0L
         screenOffAtMs = 0L
@@ -2004,6 +1966,141 @@ class DnsLockAccessibilityService : AccessibilityService() {
         return false
     }
 
+    // ---- Locked albums (Samsung Secure Folder Gallery) ----
+
+    private val albumTitleIdTokens = listOf(
+        "toolbar",
+        "action_bar",
+        "actionbar",
+        "collaps",
+        "appbar",
+        "app_bar",
+        "header",
+        "expanded_title"
+    )
+
+    /**
+     * Covers a locked album with [AlbumLockOverlay] when the Gallery shows it as
+     * the screen title. Album names in the album grid are ignored: they sit in
+     * clickable tiles, not in the toolbar / header.
+     */
+    private fun evaluateLockedAlbum(event: AccessibilityEvent, force: Boolean) {
+        if (!AlbumLockManager.hasLockedAlbums(this)) {
+            if (AlbumLockOverlay.isShowing) AlbumLockOverlay.hide()
+            return
+        }
+
+        val pkg = event.packageName?.toString() ?: resolveForegroundPackage(event) ?: return
+        // Our own overlay emits events too; they say nothing about the Gallery.
+        if (pkg == packageName) return
+        if (isOverlayTransientPackage(pkg)) return
+
+        if (!AlbumLockManager.isGalleryPackage(pkg)) {
+            // Left the Gallery (home, Secure Folder home, another app): lock again.
+            lockAllAlbums()
+            return
+        }
+
+        if (AlbumLockOverlay.isShowing) return
+
+        val now = System.currentTimeMillis()
+        if (now < albumLockSuppressUntil) return
+        if (!force && now - lastAlbumLockEvalAt < ALBUM_LOCK_EVAL_THROTTLE_MS) return
+        lastAlbumLockEvalAt = now
+
+        coverLockedAlbumIfOpen(pkg)
+    }
+
+    private fun coverLockedAlbumIfOpen(pkg: String) {
+        val album = findOpenLockedAlbum(pkg) ?: return
+        if (AlbumLockManager.isUnlocked(album)) return
+
+        AlbumLockOverlay.show(
+            context = this,
+            albumName = album,
+            onUnlocked = { albumLockSuppressUntil = 0L },
+            onCancel = {
+                // Back out of the album; ignore the old title while the screen changes.
+                albumLockSuppressUntil = System.currentTimeMillis() + ALBUM_LOCK_CANCEL_SUPPRESS_MS
+                performGlobalAction(GLOBAL_ACTION_BACK)
+                handler.postDelayed({
+                    // If Back did not leave the album, cover it again.
+                    if (!AlbumLockOverlay.isShowing &&
+                        resolveForegroundPackage(null) == pkg
+                    ) {
+                        albumLockSuppressUntil = 0L
+                        coverLockedAlbumIfOpen(pkg)
+                    }
+                }, ALBUM_LOCK_CANCEL_SUPPRESS_MS + 100L)
+            }
+        )
+    }
+
+    private fun lockAllAlbums() {
+        AlbumLockManager.lockAll()
+        albumLockSuppressUntil = 0L
+        if (AlbumLockOverlay.isShowing) AlbumLockOverlay.hide()
+    }
+
+    /** Name of the locked album the Gallery [pkg] currently has open, or null. */
+    private fun findOpenLockedAlbum(pkg: String): String? {
+        val screenHeight = resources.displayMetrics.heightPixels
+        val wins = windows ?: return null
+        for (window in wins) {
+            if (window.type != AccessibilityWindowInfo.TYPE_APPLICATION) continue
+            val root = window.root ?: continue
+            try {
+                if (root.packageName?.toString() != pkg) continue
+                AlbumLockManager.findLockedAlbum(this, window.title?.toString())?.let { return it }
+                findAlbumTitle(root, screenHeight, depth = 0, titleBarDepth = 0)?.let { return it }
+            } finally {
+                root.recycle()
+            }
+        }
+        return null
+    }
+
+    private fun findAlbumTitle(
+        node: AccessibilityNodeInfo,
+        screenHeight: Int,
+        depth: Int,
+        titleBarDepth: Int
+    ): String? {
+        if (depth > 25) return null
+
+        val viewId = node.viewIdResourceName.orEmpty().lowercase()
+        val className = node.className?.toString().orEmpty()
+        val looksLikeTitleBar = albumTitleIdTokens.any { viewId.contains(it) } ||
+            className.endsWith("Toolbar") ||
+            className.contains("AppBarLayout") ||
+            className.contains("CollapsingToolbar")
+        // Only a few levels below a toolbar/header count, so a header wrapping
+        // the whole album grid cannot turn tile labels into titles.
+        val barDepth = if (looksLikeTitleBar) ALBUM_TITLE_BAR_MAX_DEPTH else titleBarDepth
+        val titleBar = barDepth > 0
+
+        for (candidate in listOf(node.text?.toString(), node.contentDescription?.toString())) {
+            val album = AlbumLockManager.findLockedAlbum(this, candidate) ?: continue
+            if ((titleBar || node.isHeading) && !node.isClickable) return album
+            // Fallback for galleries without toolbar ids: a non-clickable label near the top.
+            val bounds = Rect()
+            node.getBoundsInScreen(bounds)
+            if (bounds.top < screenHeight * ALBUM_TITLE_TOP_FRACTION && !isInsideClickableRow(node)) {
+                return album
+            }
+        }
+
+        for (i in 0 until node.childCount) {
+            val child = node.getChild(i) ?: continue
+            try {
+                findAlbumTitle(child, screenHeight, depth + 1, barDepth - 1)?.let { return it }
+            } finally {
+                child.recycle()
+            }
+        }
+        return null
+    }
+
     override fun onInterrupt() {
         handler.removeCallbacks(recheckRunnable)
         handler.removeCallbacks(accessibilityRecheckRunnable)
@@ -2023,13 +2120,13 @@ class DnsLockAccessibilityService : AccessibilityService() {
         redirectInProgress = false
         monitoredTimerPackage = null
         timerSessionStartedAt = 0L
-        timerSessionBaselineUsageMs = 0L
         screenOnSegmentStartMs = 0L
         screenOnAccumulatedMs = 0L
         screenOffAtMs = 0L
         sessionScreenOffMs = 0L
         youtubeForceCloseAttempts = 0
         AppTimerCountdownOverlay.stop()
+        lockAllAlbums()
     }
 
     private class UrlCollectState {
@@ -2060,6 +2157,10 @@ class DnsLockAccessibilityService : AccessibilityService() {
         private const val FORCE_STOP_EVAL_THROTTLE_MS = 300L
         private const val SHORT_FORM_EVAL_THROTTLE_MS = 350L
         private const val SHORT_FORM_SUPPRESS_MS = 2_500L
+        private const val ALBUM_LOCK_EVAL_THROTTLE_MS = 250L
+        private const val ALBUM_LOCK_CANCEL_SUPPRESS_MS = 1_500L
+        private const val ALBUM_TITLE_TOP_FRACTION = 0.35f
+        private const val ALBUM_TITLE_BAR_MAX_DEPTH = 5
         private const val YOUTUBE_HOME_URL = "https://www.youtube.com"
         private const val INSTAGRAM_HOME_URL = "https://www.instagram.com"
     }

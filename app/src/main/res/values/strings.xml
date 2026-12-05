@@ -3,7 +3,7 @@
     <string name="dns_status_indicator">DNS status indicator</string>
     <string name="is_dns_set">Is DNS set?</string>
     <string name="accessibility_service_description">
-        Automatically minimizes the Settings app on network DNS screens, forces browsers to use system DNS, closes blocked apps and websites, enforces app timers, blocks keywords in the browser, can block YouTube Shorts and Instagram Reels, and prevents uninstalling or force stopping Blanket.
+        Automatically minimizes the Settings app on network DNS screens, forces browsers to use system DNS, closes blocked apps and websites, enforces app timers, blocks keywords in the browser, can block YouTube Shorts and Instagram Reels, password-protects chosen Gallery albums, and prevents uninstalling or force stopping Blanket.
     </string>
     <string name="block_lists_title">Block lists</string>
     <string name="block_lists_expand">Show block lists</string>
@@ -131,6 +131,23 @@
     <string name="short_form_blocked_title">Short video blocked</string>
     <string name="youtube_shorts_blocked_reason">YouTube Shorts are disabled.</string>
     <string name="instagram_reels_blocked_reason">Instagram Reels are disabled.</string>
+
+    <string name="album_locks_title">Secure Folder albums</string>
+    <string name="album_locks_summary">Give albums in the Gallery inside Samsung Secure Folder their own password. Enter the album name exactly as the Gallery shows it. Opening the album asks for its password; it locks again when the screen turns off or you leave the Gallery. Needs background protection (accessibility) to be on.</string>
+    <string name="album_locks_hint">Album name (e.g. Private)</string>
+    <string name="album_lock_add">Lock album with password</string>
+    <string name="album_locks_empty">No locked albums</string>
+    <string name="album_lock_added">Album %1$s is now locked</string>
+    <string name="album_lock_duplicate">Album %1$s is already locked</string>
+    <string name="album_lock_removed">Album %1$s is no longer locked</string>
+    <string name="album_lock_password_changed">Password for %1$s changed</string>
+    <string name="album_lock_change_password">Change</string>
+    <string name="album_lock_set_password_title">Password for album \"%1$s\"</string>
+    <string name="album_lock_enter_current_password">Current password for \"%1$s\"</string>
+    <string name="album_lock_overlay_title">Album locked</string>
+    <string name="album_lock_overlay_message">Enter the password for \"%1$s\" to view this album.</string>
+    <string name="album_lock_unlock">Unlock</string>
+    <string name="album_lock_too_many_attempts">Too many wrong attempts. Try again in %1$d s.</string>
 
     <string name="app_timer_closed_title">Time limit reached</string>
     <string name="app_timer_closed_reason">%1$s\'s daily time limit is up. It will be available again tomorrow.</string>

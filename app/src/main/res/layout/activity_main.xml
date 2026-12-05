@@ -188,6 +188,53 @@
             android:layout_marginBottom="32dp"
             android:text="@string/block_instagram_reels" />
 
+        <TextView
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginBottom="8dp"
+            android:text="@string/album_locks_title"
+            android:textSize="16sp"
+            android:textStyle="bold" />
+
+        <TextView
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginBottom="8dp"
+            android:text="@string/album_locks_summary"
+            android:textSize="12sp" />
+
+        <EditText
+            android:id="@+id/lockedAlbumNameInput"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginBottom="8dp"
+            android:hint="@string/album_locks_hint"
+            android:imeOptions="actionDone"
+            android:importantForAutofill="no"
+            android:inputType="textCapSentences"
+            android:maxLines="1" />
+
+        <Button
+            android:id="@+id/addLockedAlbumButton"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginBottom="16dp"
+            android:text="@string/album_lock_add" />
+
+        <TextView
+            android:id="@+id/lockedAlbumsEmptyText"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:text="@string/album_locks_empty"
+            android:textSize="14sp" />
+
+        <LinearLayout
+            android:id="@+id/lockedAlbumsListContainer"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginBottom="32dp"
+            android:orientation="vertical" />
+
         <LinearLayout
             android:id="@+id/blockListsHeader"
             android:layout_width="match_parent"

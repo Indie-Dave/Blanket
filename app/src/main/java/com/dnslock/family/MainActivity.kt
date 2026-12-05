@@ -47,6 +47,9 @@ class MainActivity : AppCompatActivity() {
     private lateinit var appTimersStatusText: TextView
     private lateinit var youtubeShortsSwitch: SwitchMaterial
     private lateinit var instagramReelsSwitch: SwitchMaterial
+    private lateinit var lockedAlbumNameInput: EditText
+    private lateinit var lockedAlbumsEmptyText: TextView
+    private lateinit var lockedAlbumsListContainer: LinearLayout
 
     private var suppressDnsSwitchCallback = false
     private var suppressShortFormSwitchCallback = false
@@ -85,6 +88,9 @@ class MainActivity : AppCompatActivity() {
         appTimersStatusText = findViewById(R.id.appTimersStatusText)
         youtubeShortsSwitch = findViewById(R.id.youtubeShortsSwitch)
         instagramReelsSwitch = findViewById(R.id.instagramReelsSwitch)
+        lockedAlbumNameInput = findViewById(R.id.lockedAlbumNameInput)
+        lockedAlbumsEmptyText = findViewById(R.id.lockedAlbumsEmptyText)
+        lockedAlbumsListContainer = findViewById(R.id.lockedAlbumsListContainer)
 
         findViewById<Button>(R.id.openAccessibilityButton).setOnClickListener {
             onOpenAccessibilitySettingsClicked()
@@ -104,6 +110,10 @@ class MainActivity : AppCompatActivity() {
 
         findViewById<Button>(R.id.addBlockedKeywordButton).setOnClickListener {
             addBlockedKeyword()
+        }
+
+        findViewById<Button>(R.id.addLockedAlbumButton).setOnClickListener {
+            addLockedAlbum()
         }
 
         blockListsHeader.setOnClickListener {
@@ -194,6 +204,7 @@ class MainActivity : AppCompatActivity() {
             refreshBlockedAppsList()
             refreshBlockedSitesList()
             refreshBlockedKeywordsList()
+            refreshLockedAlbumsList()
             refreshPasswordAndDnsStatus()
             refreshShortFormSwitches()
         }
@@ -500,6 +511,79 @@ class MainActivity : AppCompatActivity() {
             row.addView(label)
             row.addView(removeButton)
             blockedKeywordsListContainer.addView(row)
+        }
+    }
+
+    private fun addLockedAlbum() {
+        val input = lockedAlbumNameInput.text.toString()
+        val name = AlbumLockManager.normalizeInput(input) ?: return
+
+        if (AlbumLockManager.isLocked(this, name)) {
+            Toast.makeText(this, getString(R.string.album_lock_duplicate, name), Toast.LENGTH_SHORT).show()
+            return
+        }
+
+        PasswordDialog.showSetAlbumPassword(this, name) {
+            lockedAlbumNameInput.text.clear()
+            refreshLockedAlbumsList()
+            Toast.makeText(this, getString(R.string.album_lock_added, name), Toast.LENGTH_SHORT).show()
+        }
+    }
+
+    /** Changing or removing a lock needs that album's current password. */
+    private fun changeLockedAlbumPassword(name: String) {
+        PasswordDialog.showVerifyAlbum(this, name) {
+            PasswordDialog.showSetAlbumPassword(this, name) {
+                Toast.makeText(this, getString(R.string.album_lock_password_changed, name), Toast.LENGTH_SHORT).show()
+            }
+        }
+    }
+
+    private fun removeLockedAlbum(name: String) {
+        PasswordDialog.showVerifyAlbum(this, name) {
+            AlbumLockManager.removeAlbum(this, name)
+            refreshLockedAlbumsList()
+            Toast.makeText(this, getString(R.string.album_lock_removed, name), Toast.LENGTH_SHORT).show()
+        }
+    }
+
+    private fun refreshLockedAlbumsList() {
+        val albums = AlbumLockManager.getLockedAlbums(this)
+        lockedAlbumsEmptyText.visibility = if (albums.isEmpty()) View.VISIBLE else View.GONE
+        lockedAlbumsListContainer.removeAllViews()
+
+        for (album in albums) {
+            val row = LinearLayout(this).apply {
+                orientation = LinearLayout.HORIZONTAL
+                gravity = android.view.Gravity.CENTER_VERTICAL
+                layoutParams = LinearLayout.LayoutParams(
+                    LinearLayout.LayoutParams.MATCH_PARENT,
+                    LinearLayout.LayoutParams.WRAP_CONTENT
+                ).apply {
+                    bottomMargin = (8 * resources.displayMetrics.density).toInt()
+                }
+            }
+
+            val label = TextView(this).apply {
+                text = album
+                textSize = 14f
+                layoutParams = LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f)
+            }
+
+            val changeButton = Button(this).apply {
+                text = getString(R.string.album_lock_change_password)
+                setOnClickListener { changeLockedAlbumPassword(album) }
+            }
+
+            val removeButton = Button(this).apply {
+                text = getString(R.string.remove_blocked_app)
+                setOnClickListener { removeLockedAlbum(album) }
+            }
+
+            row.addView(label)
+            row.addView(changeButton)
+            row.addView(removeButton)
+            lockedAlbumsListContainer.addView(row)
         }
     }
 
