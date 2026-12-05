@@ -168,4 +168,60 @@
         <item>DNS-over-HTTPS</item>
         <item>Enable DNS over HTTPS</item>
     </string-array>
+
+    <string name="hard_dns_title">Harte DNS-Sperre</string>
+    <string name="hard_dns_summary">Erzwingt dauerhaft den Jugendschutz-DNS (%1$s) und prüft jeden Browser auf dem Handy. Browser mit eigenem DNS werden geschlossen. Das kann später nicht mehr ausgeschaltet werden, auch nicht mit deinem Passwort.</string>
+    <string name="hard_dns_button">DNS hart sperren</string>
+    <string name="hard_dns_recheck_button">Browser erneut prüfen</string>
+    <string name="hard_dns_status_off">Harte DNS-Sperre ist aus</string>
+    <string name="hard_dns_status_on">Harte DNS-Sperre aktiv seit %1$s. Sie kann nicht ausgeschaltet werden.</string>
+    <string name="hard_dns_status_on_filter_off">Harte DNS-Sperre ist aktiv, aber privates DNS ist nicht %1$s. Browser bleiben geschlossen, bis es wieder gesetzt ist.</string>
+    <string name="hard_dns_screen_lock_status">DNS-Sperre ist dauerhaft hart gesperrt</string>
+    <string name="hard_dns_grant_hint">Optional, empfohlen: Blanket setzt privates DNS selbst und stellt es sofort wieder her, wenn es geändert wird. Einmal von einem Computer mit USB-Debugging ausführen:
+%1$s</string>
+    <string name="hard_dns_grant_active">Blanket hält privates DNS automatisch auf dem Filter.</string>
+    <string name="hard_dns_browsers_header">Browser:</string>
+    <string name="hard_dns_browser_passed">%1$s: nutzt den Filter ✓</string>
+    <string name="hard_dns_browser_bypassing">%1$s: umgeht den Filter, gesperrt ✗</string>
+    <string name="hard_dns_browser_unverified">%1$s: konnte nicht geprüft werden</string>
+    <string name="hard_dns_browser_unchecked">%1$s: noch nicht geprüft</string>
+    <string name="hard_dns_needs_accessibility">Aktiviere zuerst Blankets Bedienungshilfe. Sie setzt die Sperre in Browsern durch.</string>
+    <string name="hard_dns_needs_dns_title">Zuerst Filter-DNS setzen</string>
+    <string name="hard_dns_needs_dns_message">Privates DNS muss auf %1$s gesetzt sein, bevor die harte Sperre starten kann.
+
+Einstellungen → Verbindungen → Weitere Verbindungseinstellungen → Privates DNS → Hostname des privaten DNS-Anbieters → %1$s
+
+(Wenn die DNS-Bildschirmsperre an ist, entsperre sie kurz.)
+
+Oder lass Blanket es selbst setzen, indem du dies einmal von einem Computer mit USB-Debugging ausführst:
+%2$s</string>
+    <string name="hard_dns_confirm_title">DNS dauerhaft hart sperren?</string>
+    <string name="hard_dns_confirm_message">Das kann nicht rückgängig gemacht werden. Danach gilt:
+
+• Privates DNS bleibt auf dem Jugendschutz-Filter (%1$s).
+• DNS-Einstellungen und Secure-DNS-Einstellungen der Browser bleiben für immer gesperrt. Dein Passwort entsperrt sie nicht mehr.
+• Blankets Bedienungshilfe kann nicht mehr mit dem Passwort ausgeschaltet werden.
+• Jeder Browser wird einmal geöffnet, um zu prüfen, welches DNS er wirklich nutzt. Browser, die den Filter umgehen, werden bei jedem Öffnen geschlossen.
+• Browser werden geschlossen, solange der Filter-DNS nicht aktiv ist.</string>
+    <string name="hard_dns_confirm_button">Dauerhaft hart sperren</string>
+    <string name="hard_dns_check_started">%1$d Browser werden geprüft. Bitte das Handy nicht bedienen, bis Blanket zurückkommt.</string>
+    <string name="hard_dns_check_running">Eine Browser-Prüfung läuft bereits</string>
+    <string name="hard_dns_no_browsers">Keine Browser gefunden</string>
+    <string name="hard_dns_check_done_title">Browser-Prüfung abgeschlossen</string>
+    <string name="hard_dns_check_done_ok">Alle geprüften Browser nutzen den Filter-DNS.</string>
+    <string name="hard_dns_check_done_bypassing">Diese Browser umgehen den Filter mit eigenem Secure DNS oder VPN und werden bei jedem Öffnen geschlossen:
+
+%1$s
+
+Um einen wieder zu nutzen, lösche seine Daten oder installiere ihn neu und tippe dann auf Browser erneut prüfen.</string>
+    <string name="hard_dns_check_done_unverified">
+
+Konnte nicht geprüft werden (weiter erlaubt): %1$s</string>
+    <string name="hard_dns_accessibility_locked">Bedienungshilfe-Einstellungen sind durch die harte DNS-Sperre gesperrt</string>
+    <string name="hard_dns_filter_off_title">Browser geschlossen</string>
+    <string name="hard_dns_filter_off_reason">Browser sind gesperrt, solange privates DNS nicht auf %1$s gesetzt ist.</string>
+    <string name="hard_dns_browser_bypassing_title">Browser gesperrt</string>
+    <string name="hard_dns_browser_bypassing_reason">%1$s umgeht den DNS-Filter mit eigenem Secure DNS. Lösche seine Daten oder installiere ihn neu und tippe dann in Blanket auf Browser erneut prüfen.</string>
+    <string name="hard_dns_checking_title">Browser wird geprüft</string>
+    <string name="hard_dns_checking_reason">Blanket prüft, welches DNS %1$s nutzt. Das dauert ein paar Sekunden.</string>
 </resources>

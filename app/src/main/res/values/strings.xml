@@ -171,4 +171,60 @@
         <item>DNS über HTTPS</item>
         <item>DNS-über-HTTPS</item>
     </string-array>
+
+    <string name="hard_dns_title">Hard DNS block</string>
+    <string name="hard_dns_summary">Permanently forces the adult-content filter DNS (%1$s) and checks every browser on the phone. Browsers that use their own DNS are closed. This cannot be turned off later, not even with your password.</string>
+    <string name="hard_dns_button">Hard block DNS</string>
+    <string name="hard_dns_recheck_button">Re-check browsers</string>
+    <string name="hard_dns_status_off">Hard DNS block is off</string>
+    <string name="hard_dns_status_on">Hard DNS block active since %1$s. It cannot be turned off.</string>
+    <string name="hard_dns_status_on_filter_off">Hard DNS block is active, but Private DNS is not %1$s. Browsers stay closed until it is set again.</string>
+    <string name="hard_dns_screen_lock_status">DNS block is hard-locked permanently</string>
+    <string name="hard_dns_grant_hint">Optional, recommended: let Blanket set Private DNS itself and put it back instantly if it is changed. Run once from a computer with USB debugging:
+%1$s</string>
+    <string name="hard_dns_grant_active">Blanket keeps Private DNS set to the filter automatically.</string>
+    <string name="hard_dns_browsers_header">Browsers:</string>
+    <string name="hard_dns_browser_passed">%1$s: uses the filter ✓</string>
+    <string name="hard_dns_browser_bypassing">%1$s: bypasses the filter, blocked ✗</string>
+    <string name="hard_dns_browser_unverified">%1$s: could not be checked</string>
+    <string name="hard_dns_browser_unchecked">%1$s: not checked yet</string>
+    <string name="hard_dns_needs_accessibility">Enable Blanket\'s accessibility service first. It enforces the block in browsers.</string>
+    <string name="hard_dns_needs_dns_title">Set the filter DNS first</string>
+    <string name="hard_dns_needs_dns_message">Private DNS must be set to %1$s before the hard block can start.
+
+Settings → Connections → More connection settings → Private DNS → Private DNS provider hostname → %1$s
+
+(If the DNS screen lock is on, unlock it for a moment first.)
+
+Or let Blanket set it itself by running this once from a computer with USB debugging:
+%2$s</string>
+    <string name="hard_dns_confirm_title">Hard block DNS permanently?</string>
+    <string name="hard_dns_confirm_message">This cannot be undone. Once it is on:
+
+• Private DNS stays on the adult-content filter (%1$s).
+• DNS settings and browser Secure DNS settings are blocked for good. Your password will no longer unlock them.
+• Blanket\'s accessibility service can no longer be turned off with your password.
+• Every browser is opened once to check which DNS it really uses. Browsers that bypass the filter are closed whenever they are opened.
+• Browsers are closed whenever the filter DNS is not active.</string>
+    <string name="hard_dns_confirm_button">Hard block permanently</string>
+    <string name="hard_dns_check_started">Checking %1$d browser(s). Don\'t touch the phone until Blanket comes back.</string>
+    <string name="hard_dns_check_running">A browser check is already running</string>
+    <string name="hard_dns_no_browsers">No browsers found</string>
+    <string name="hard_dns_check_done_title">Browser check finished</string>
+    <string name="hard_dns_check_done_ok">All checked browsers use the filter DNS.</string>
+    <string name="hard_dns_check_done_bypassing">These browsers bypass the filter with their own Secure DNS or VPN and will be closed whenever they are opened:
+
+%1$s
+
+To use one again, clear its data or reinstall it, then tap Re-check browsers.</string>
+    <string name="hard_dns_check_done_unverified">
+
+Could not be checked (still allowed): %1$s</string>
+    <string name="hard_dns_accessibility_locked">Accessibility settings are locked by the hard DNS block</string>
+    <string name="hard_dns_filter_off_title">Browser closed</string>
+    <string name="hard_dns_filter_off_reason">Browsers are blocked while Private DNS is not set to %1$s.</string>
+    <string name="hard_dns_browser_bypassing_title">Browser blocked</string>
+    <string name="hard_dns_browser_bypassing_reason">%1$s bypasses the DNS filter with its own Secure DNS. Clear its data or reinstall it, then tap Re-check browsers in Blanket.</string>
+    <string name="hard_dns_checking_title">Checking browser</string>
+    <string name="hard_dns_checking_reason">Blanket is checking which DNS %1$s uses. This takes a few seconds.</string>
 </resources>

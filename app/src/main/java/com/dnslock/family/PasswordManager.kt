@@ -36,10 +36,13 @@ object PasswordManager {
     fun isValidPassword(password: String): Boolean =
         password.length in MIN_PASSWORD_LENGTH..MAX_PASSWORD_LENGTH
 
+    /** Always on once the hard DNS block is enabled. */
     fun isDnsScreenLockEnabled(context: Context): Boolean =
-        prefs(context).getBoolean(KEY_DNS_SCREEN_LOCK_ENABLED, true)
+        HardDnsBlockManager.isEnabled(context) ||
+            prefs(context).getBoolean(KEY_DNS_SCREEN_LOCK_ENABLED, true)
 
     fun setDnsScreenLockEnabled(context: Context, enabled: Boolean) {
+        if (!enabled && HardDnsBlockManager.isEnabled(context)) return
         prefs(context).edit()
             .putBoolean(KEY_DNS_SCREEN_LOCK_ENABLED, enabled)
             .apply()
@@ -48,10 +51,12 @@ object PasswordManager {
         }
     }
 
+    /** The password can never open the DNS block once it is hard-locked. */
     fun isDnsUnlocked(context: Context): Boolean =
-        isUnlocked(context, KEY_DNS_UNLOCK_UNTIL)
+        !HardDnsBlockManager.isEnabled(context) && isUnlocked(context, KEY_DNS_UNLOCK_UNTIL)
 
     fun unlockDns(context: Context, durationMs: Long = DEFAULT_UNLOCK_DURATION_MS) {
+        if (HardDnsBlockManager.isEnabled(context)) return
         unlock(context, KEY_DNS_UNLOCK_UNTIL, durationMs)
     }
 
@@ -62,8 +67,10 @@ object PasswordManager {
     fun getDnsUnlockUntil(context: Context): Long =
         prefs(context).getLong(KEY_DNS_UNLOCK_UNTIL, 0L)
 
+    /** The hard DNS block also keeps Blanket's accessibility service from being switched off. */
     fun isAccessibilityUnlocked(context: Context): Boolean =
-        isUnlocked(context, KEY_ACCESSIBILITY_UNLOCK_UNTIL)
+        !HardDnsBlockManager.isEnabled(context) &&
+            isUnlocked(context, KEY_ACCESSIBILITY_UNLOCK_UNTIL)
 
     fun unlockAccessibility(
         context: Context,

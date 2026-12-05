@@ -75,6 +75,30 @@ object ProtectionInfoPopup {
         )
     }
 
+    fun showHardDnsFilterOff(context: Context) {
+        show(
+            context = context,
+            title = context.getString(R.string.hard_dns_filter_off_title),
+            message = context.getString(R.string.hard_dns_filter_off_reason, DnsPolicyManager.TARGET_HOST)
+        )
+    }
+
+    fun showHardDnsBrowserBypassing(context: Context, browserName: String) {
+        show(
+            context = context,
+            title = context.getString(R.string.hard_dns_browser_bypassing_title),
+            message = context.getString(R.string.hard_dns_browser_bypassing_reason, browserName)
+        )
+    }
+
+    fun showHardDnsCheckingBrowser(context: Context, browserName: String) {
+        show(
+            context = context,
+            title = context.getString(R.string.hard_dns_checking_title),
+            message = context.getString(R.string.hard_dns_checking_reason, browserName)
+        )
+    }
+
     fun showBlockedShortForm(context: Context, kind: ShortFormBlockManager.Kind) {
         val message = when (kind) {
             ShortFormBlockManager.Kind.YOUTUBE_SHORTS ->

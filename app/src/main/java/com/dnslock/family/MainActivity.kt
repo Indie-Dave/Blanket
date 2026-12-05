@@ -9,6 +9,7 @@ import android.widget.EditText
 import android.widget.LinearLayout
 import android.widget.TextView
 import android.widget.Toast
+import androidx.appcompat.app.AlertDialog
 import androidx.appcompat.app.AppCompatActivity
 import com.google.android.material.button.MaterialButtonToggleGroup
 import com.google.android.material.switchmaterial.SwitchMaterial
@@ -50,6 +51,11 @@ class MainActivity : AppCompatActivity() {
     private lateinit var lockedAlbumNameInput: EditText
     private lateinit var lockedAlbumsEmptyText: TextView
     private lateinit var lockedAlbumsListContainer: LinearLayout
+    private lateinit var hardDnsStatusText: TextView
+    private lateinit var hardDnsBrowsersText: TextView
+    private lateinit var hardDnsGrantText: TextView
+    private lateinit var hardDnsBlockButton: Button
+    private var showBrowserCheckSummary = false
 
     private var suppressDnsSwitchCallback = false
     private var suppressShortFormSwitchCallback = false
@@ -91,6 +97,15 @@ class MainActivity : AppCompatActivity() {
         lockedAlbumNameInput = findViewById(R.id.lockedAlbumNameInput)
         lockedAlbumsEmptyText = findViewById(R.id.lockedAlbumsEmptyText)
         lockedAlbumsListContainer = findViewById(R.id.lockedAlbumsListContainer)
+        hardDnsStatusText = findViewById(R.id.hardDnsStatusText)
+        hardDnsBrowsersText = findViewById(R.id.hardDnsBrowsersText)
+        hardDnsGrantText = findViewById(R.id.hardDnsGrantText)
+        hardDnsBlockButton = findViewById(R.id.hardDnsBlockButton)
+        findViewById<TextView>(R.id.hardDnsSummaryText).text =
+            getString(R.string.hard_dns_summary, DnsPolicyManager.TARGET_HOST)
+        hardDnsBlockButton.setOnClickListener { onHardDnsBlockClicked() }
+        showBrowserCheckSummary =
+            intent?.getBooleanExtra(BrowserDnsCheck.EXTRA_CHECK_FINISHED, false) == true
 
         findViewById<Button>(R.id.openAccessibilityButton).setOnClickListener {
             onOpenAccessibilitySettingsClicked()
@@ -186,6 +201,13 @@ class MainActivity : AppCompatActivity() {
             if (checkedId == R.id.blockListTabKeywords) View.VISIBLE else View.GONE
     }
 
+    override fun onNewIntent(intent: Intent) {
+        super.onNewIntent(intent)
+        if (intent.getBooleanExtra(BrowserDnsCheck.EXTRA_CHECK_FINISHED, false)) {
+            showBrowserCheckSummary = true
+        }
+    }
+
     override fun onStop() {
         super.onStop()
         wasStopped = true
@@ -207,6 +229,11 @@ class MainActivity : AppCompatActivity() {
             refreshLockedAlbumsList()
             refreshPasswordAndDnsStatus()
             refreshShortFormSwitches()
+            refreshHardDnsStatus()
+            if (showBrowserCheckSummary) {
+                showBrowserCheckSummary = false
+                showBrowserCheckSummaryDialog()
+            }
         }
     }
 
@@ -215,6 +242,11 @@ class MainActivity : AppCompatActivity() {
      * that screen while protection is running needs the password first.
      */
     private fun onOpenAccessibilitySettingsClicked() {
+        if (HardDnsBlockManager.isEnabled(this) && AccessibilityHelper.isServiceEnabled(this)) {
+            Toast.makeText(this, R.string.hard_dns_accessibility_locked, Toast.LENGTH_SHORT).show()
+            return
+        }
+
         val guarded = PasswordManager.isPasswordSet(this) && AccessibilityHelper.isServiceEnabled(this)
         if (!guarded) {
             openAccessibilitySettings()
@@ -306,6 +338,14 @@ class MainActivity : AppCompatActivity() {
         val dnsLockEnabled = PasswordManager.isDnsScreenLockEnabled(this)
         revertDnsSwitch(dnsLockEnabled)
 
+        val hardLocked = HardDnsBlockManager.isEnabled(this)
+        dnsScreenLockSwitch.isEnabled = !hardLocked
+        if (hardLocked) {
+            dnsLockStatusText.text = getString(R.string.hard_dns_screen_lock_status)
+            unlockDnsButton.visibility = View.GONE
+            return
+        }
+
         if (!dnsLockEnabled) {
             dnsLockStatusText.text = getString(R.string.dns_unlock_disabled)
             unlockDnsButton.visibility = View.GONE
@@ -323,6 +363,131 @@ class MainActivity : AppCompatActivity() {
             dnsLockStatusText.text = getString(R.string.dns_locked_status)
             unlockDnsButton.text = getString(R.string.unlock_dns_block)
         }
+    }
+
+    private fun onHardDnsBlockClicked() {
+        if (HardDnsBlockManager.isEnabled(this)) {
+            startBrowserCheck()
+            return
+        }
+
+        if (!AccessibilityHelper.isServiceEnabled(this)) {
+            Toast.makeText(this, R.string.hard_dns_needs_accessibility, Toast.LENGTH_LONG).show()
+            return
+        }
+
+        if (!DnsPolicyManager.setFamilyDns(this)) {
+            AlertDialog.Builder(this)
+                .setTitle(R.string.hard_dns_needs_dns_title)
+                .setMessage(
+                    getString(
+                        R.string.hard_dns_needs_dns_message,
+                        DnsPolicyManager.TARGET_HOST,
+                        DnsPolicyManager.ADB_GRANT_COMMAND
+                    )
+                )
+                .setPositiveButton(android.R.string.ok, null)
+                .show()
+            refreshStatus()
+            return
+        }
+
+        AlertDialog.Builder(this)
+            .setTitle(R.string.hard_dns_confirm_title)
+            .setMessage(getString(R.string.hard_dns_confirm_message, DnsPolicyManager.TARGET_HOST))
+            .setNegativeButton(android.R.string.cancel, null)
+            .setPositiveButton(R.string.hard_dns_confirm_button) { _, _ ->
+                HardDnsBlockManager.enable(this)
+                refreshStatus()
+                refreshPasswordAndDnsStatus()
+                refreshHardDnsStatus()
+                startBrowserCheck()
+            }
+            .show()
+    }
+
+    private fun startBrowserCheck() {
+        if (BrowserDnsCheck.isRunning()) {
+            Toast.makeText(this, R.string.hard_dns_check_running, Toast.LENGTH_SHORT).show()
+            return
+        }
+        val count = BrowserDnsCheck.start(this, returnToApp = true)
+        if (count == 0) {
+            Toast.makeText(this, R.string.hard_dns_no_browsers, Toast.LENGTH_SHORT).show()
+        } else {
+            Toast.makeText(this, getString(R.string.hard_dns_check_started, count), Toast.LENGTH_LONG).show()
+        }
+    }
+
+    private fun refreshHardDnsStatus() {
+        val enabled = HardDnsBlockManager.isEnabled(this)
+        hardDnsBlockButton.text = getString(
+            if (enabled) R.string.hard_dns_recheck_button else R.string.hard_dns_button
+        )
+
+        hardDnsStatusText.text = when {
+            !enabled -> getString(R.string.hard_dns_status_off)
+            !DnsPolicyManager.isFamilyDnsSet(this) ->
+                getString(R.string.hard_dns_status_on_filter_off, DnsPolicyManager.TARGET_HOST)
+            else -> getString(
+                R.string.hard_dns_status_on,
+                DateFormat.getDateTimeInstance(DateFormat.MEDIUM, DateFormat.SHORT)
+                    .format(Date(HardDnsBlockManager.getEnabledAt(this)))
+            )
+        }
+
+        hardDnsGrantText.visibility = View.VISIBLE
+        hardDnsGrantText.text = if (DnsPolicyManager.canWriteSecureSettings(this)) {
+            getString(R.string.hard_dns_grant_active)
+        } else {
+            getString(R.string.hard_dns_grant_hint, DnsPolicyManager.ADB_GRANT_COMMAND)
+        }
+
+        if (!enabled) {
+            hardDnsBrowsersText.visibility = View.GONE
+            return
+        }
+        val lines = HardDnsBlockManager.getInstalledBrowserResults(this).map { (pkg, result) ->
+            val name = HardDnsBlockManager.appLabel(this, pkg)
+            getString(
+                when (result) {
+                    HardDnsBlockManager.BrowserResult.PASSED -> R.string.hard_dns_browser_passed
+                    HardDnsBlockManager.BrowserResult.BYPASSING -> R.string.hard_dns_browser_bypassing
+                    HardDnsBlockManager.BrowserResult.UNVERIFIED -> R.string.hard_dns_browser_unverified
+                    null -> R.string.hard_dns_browser_unchecked
+                },
+                name
+            )
+        }
+        hardDnsBrowsersText.visibility = View.VISIBLE
+        hardDnsBrowsersText.text = (listOf(getString(R.string.hard_dns_browsers_header)) + lines)
+            .joinToString("\n")
+    }
+
+    private fun showBrowserCheckSummaryDialog() {
+        val results = HardDnsBlockManager.getInstalledBrowserResults(this)
+        fun namesWith(result: HardDnsBlockManager.BrowserResult) = results
+            .filter { it.second == result }
+            .joinToString(", ") { HardDnsBlockManager.appLabel(this, it.first) }
+
+        val bypassing = namesWith(HardDnsBlockManager.BrowserResult.BYPASSING)
+        val unverified = namesWith(HardDnsBlockManager.BrowserResult.UNVERIFIED)
+        val anyPassed = results.any { it.second == HardDnsBlockManager.BrowserResult.PASSED }
+        var message = when {
+            bypassing.isNotEmpty() -> getString(R.string.hard_dns_check_done_bypassing, bypassing)
+            anyPassed -> getString(R.string.hard_dns_check_done_ok)
+            else -> ""
+        }
+        if (unverified.isNotEmpty()) {
+            message += getString(R.string.hard_dns_check_done_unverified, unverified)
+        }
+        message = message.trim()
+
+        AlertDialog.Builder(this)
+            .setTitle(R.string.hard_dns_check_done_title)
+            .setMessage(message)
+            .setPositiveButton(android.R.string.ok, null)
+            .show()
     }
 
     private fun addBlockedApp() {

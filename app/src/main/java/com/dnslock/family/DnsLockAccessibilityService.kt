@@ -6,6 +6,7 @@ import android.content.BroadcastReceiver
 import android.content.Context
 import android.content.Intent
 import android.content.IntentFilter
+import android.database.ContentObserver
 import android.graphics.Rect
 import android.net.Uri
 import android.os.Build
@@ -113,6 +114,17 @@ class DnsLockAccessibilityService : AccessibilityService() {
     private var lastShortFormBlockAt = 0L
     private var lastAlbumLockEvalAt = 0L
     private var albumLockSuppressUntil = 0L
+    private var lastHardDnsEvalAt = 0L
+    private val hardDnsKickSuppressUntil = mutableMapOf<String, Long>()
+
+    /** Puts the filter DNS back the moment anything changes Private DNS (needs the adb grant). */
+    private val privateDnsObserver = object : ContentObserver(Handler(Looper.getMainLooper())) {
+        override fun onChange(selfChange: Boolean) {
+            if (HardDnsBlockManager.isEnabled(this@DnsLockAccessibilityService)) {
+                DnsPolicyManager.setFamilyDns(this@DnsLockAccessibilityService)
+            }
+        }
+    }
 
     private val toolbarTitleViewIdSuffixes = listOf(
         "action_bar_title",
@@ -126,6 +138,7 @@ class DnsLockAccessibilityService : AccessibilityService() {
         evaluateForceStopAndDismiss(event = null, fromRecheck = true, force = true)
     }
     private val browserDnsRecheckRunnable = Runnable { blockBrowserDnsScreen(fromRecheck = true) }
+    private val browserDnsCheckReadRunnable = Runnable { readBrowserDnsCheckPage() }
     private val appTimerRecheckRunnable = Runnable { evaluateAppTimerLimit(fromRecheck = true) }
     private val clearAppTimerRunnable = Runnable { clearAppTimerMonitor() }
     private val screenReceiver = object : BroadcastReceiver() {
@@ -156,6 +169,15 @@ class DnsLockAccessibilityService : AccessibilityService() {
         super.onServiceConnected()
         BrowserApps.preload(this)
         AppTimersManager.clearLegacyUsageCorrections(this)
+        contentResolver.registerContentObserver(
+            DnsPolicyManager.privateDnsModeUri, false, privateDnsObserver
+        )
+        contentResolver.registerContentObserver(
+            DnsPolicyManager.privateDnsSpecifierUri, false, privateDnsObserver
+        )
+        if (HardDnsBlockManager.isEnabled(this)) {
+            DnsPolicyManager.setFamilyDns(this)
+        }
         val filter = IntentFilter().apply {
             addAction(Intent.ACTION_SCREEN_OFF)
             addAction(Intent.ACTION_SCREEN_ON)
@@ -174,6 +196,7 @@ class DnsLockAccessibilityService : AccessibilityService() {
             unregisterReceiver(screenReceiver)
         } catch (_: IllegalArgumentException) {
         }
+        contentResolver.unregisterContentObserver(privateDnsObserver)
         handler.removeCallbacksAndMessages(null)
         lockAllAlbums()
         super.onDestroy()
@@ -194,6 +217,7 @@ class DnsLockAccessibilityService : AccessibilityService() {
                 evaluateBlockedSite(event)
                 evaluateShortForm(event, force = true)
                 evaluateLockedAlbum(event, force = true)
+                evaluateHardDnsBrowser(event, force = true)
                 blockBrowserDnsScreen(fromRecheck = false)
             }
             AccessibilityEvent.TYPE_WINDOWS_CHANGED -> {
@@ -209,6 +233,7 @@ class DnsLockAccessibilityService : AccessibilityService() {
                 evaluateBlockedSite(event)
                 evaluateShortForm(event, force = false)
                 evaluateLockedAlbum(event, force = false)
+                evaluateHardDnsBrowser(event, force = false)
                 blockBrowserDnsScreen(fromRecheck = false)
             }
             AccessibilityEvent.TYPE_WINDOW_CONTENT_CHANGED,
@@ -219,6 +244,7 @@ class DnsLockAccessibilityService : AccessibilityService() {
                 evaluateBlockedSite(event)
                 evaluateShortForm(event, force = false)
                 evaluateLockedAlbum(event, force = false)
+                evaluateHardDnsBrowser(event, force = false)
                 // Fragment navigations often only emit content/focus changes.
                 blockBrowserDnsScreen(fromRecheck = false)
             }
@@ -244,6 +270,109 @@ class DnsLockAccessibilityService : AccessibilityService() {
             AccessibilityEvent.TYPE_WINDOWS_CHANGED,
             AccessibilityEvent.TYPE_VIEW_FOCUSED -> evaluateAndDismiss(fromRecheck = false)
         }
+    }
+
+    /**
+     * Hard DNS block for browsers: feeds the check page to [BrowserDnsCheck] while a
+     * browser is being checked, closes every browser while the filter DNS is not
+     * active, closes browsers that were found to bypass it, and checks browsers
+     * that have never been checked (e.g. installed after the hard block).
+     */
+    private fun evaluateHardDnsBrowser(event: AccessibilityEvent, force: Boolean) {
+        if (!HardDnsBlockManager.isEnabled(this) && !BrowserDnsCheck.isRunning()) return
+
+        val now = System.currentTimeMillis()
+        if (!force && now - lastHardDnsEvalAt < HARD_DNS_EVAL_THROTTLE_MS) return
+        lastHardDnsEvalAt = now
+
+        val pkg = resolveForegroundPackage(event) ?: return
+        if (pkg == packageName || !BrowserApps.isBrowser(this, pkg)) return
+
+        if (BrowserDnsCheck.currentPackage == pkg) {
+            readBrowserDnsCheckPage()
+            return
+        }
+        if (BrowserDnsCheck.isRunning()) return
+        if (!HardDnsBlockManager.isEnabled(this)) return
+        if (now < hardDnsKickSuppressUntil.getOrDefault(pkg, 0L)) return
+
+        if (!DnsPolicyManager.setFamilyDns(this)) {
+            kickHardDnsBrowser(pkg, now) { ProtectionInfoPopup.showHardDnsFilterOff(this) }
+            return
+        }
+
+        when (HardDnsBlockManager.getBrowserResult(this, pkg)) {
+            HardDnsBlockManager.BrowserResult.BYPASSING -> kickHardDnsBrowser(pkg, now) {
+                ProtectionInfoPopup.showHardDnsBrowserBypassing(
+                    this, HardDnsBlockManager.appLabel(this, pkg)
+                )
+            }
+            null -> {
+                if (BrowserDnsCheck.start(this, listOf(pkg), returnToApp = false) > 0) {
+                    ProtectionInfoPopup.showHardDnsCheckingBrowser(
+                        this, HardDnsBlockManager.appLabel(this, pkg)
+                    )
+                }
+            }
+            else -> Unit
+        }
+    }
+
+    /**
+     * The check page fills in its results over a few seconds; keep re-reading it
+     * so the last update isn't lost to the event throttle.
+     */
+    private fun readBrowserDnsCheckPage() {
+        handler.removeCallbacks(browserDnsCheckReadRunnable)
+        val pkg = BrowserDnsCheck.currentPackage ?: return
+        if (resolveForegroundPackage(null) == pkg) {
+            BrowserDnsCheck.onPageTexts(pkg, collectWindowTexts(pkg))
+        }
+        if (BrowserDnsCheck.isRunning()) {
+            handler.postDelayed(browserDnsCheckReadRunnable, HARD_DNS_CHECK_READ_INTERVAL_MS)
+        }
+    }
+
+    private fun kickHardDnsBrowser(pkg: String, now: Long, showReason: () -> Unit) {
+        if (performGlobalAction(GLOBAL_ACTION_HOME)) {
+            hardDnsKickSuppressUntil[pkg] = now + BLOCKED_APP_SUPPRESS_MS
+            showReason()
+        }
+    }
+
+    /** Visible texts of [pkg]'s windows in screen-reader order (web page content included). */
+    private fun collectWindowTexts(pkg: String): List<String> {
+        val out = ArrayList<String>()
+        val roots = ArrayList<AccessibilityNodeInfo>()
+        windows?.forEach { window ->
+            if (window.type != AccessibilityWindowInfo.TYPE_APPLICATION) return@forEach
+            val root = window.root ?: return@forEach
+            if (root.packageName?.toString() == pkg) roots.add(root) else root.recycle()
+        }
+        if (roots.isEmpty()) {
+            rootInActiveWindow?.let { root ->
+                if (root.packageName?.toString() == pkg) roots.add(root) else root.recycle()
+            }
+        }
+
+        var visited = 0
+        for (root in roots) {
+            val stack = ArrayDeque<AccessibilityNodeInfo>()
+            stack.addLast(root)
+            while (stack.isNotEmpty()) {
+                val node = stack.removeLast()
+                visited++
+                if (visited <= HARD_DNS_MAX_NODES) {
+                    node.text?.toString()?.takeIf { it.isNotBlank() }?.let(out::add)
+                        ?: node.contentDescription?.toString()?.takeIf { it.isNotBlank() }?.let(out::add)
+                    for (i in node.childCount - 1 downTo 0) {
+                        node.getChild(i)?.let(stack::addLast)
+                    }
+                }
+                node.recycle()
+            }
+        }
+        return out
     }
 
     private fun evaluateBlockedApp(event: AccessibilityEvent) {
@@ -849,7 +978,7 @@ class DnsLockAccessibilityService : AccessibilityService() {
      */
     private fun evaluateAccessibilityAndDismiss(fromRecheck: Boolean) {
         if (PasswordManager.isAccessibilityUnlocked(this)) return
-        if (!PasswordManager.isPasswordSet(this)) return
+        if (!PasswordManager.isPasswordSet(this) && !HardDnsBlockManager.isEnabled(this)) return
 
         val foregroundPackage = resolveForegroundPackage(null)
         if (foregroundPackage != null &&
@@ -1875,6 +2004,9 @@ class DnsLockAccessibilityService : AccessibilityService() {
     private fun evaluateAndDismiss(fromRecheck: Boolean) {
         if (!PasswordManager.isDnsScreenLockEnabled(this)) return
         if (PasswordManager.isDnsUnlocked(this)) return
+        // Hard block without the adb grant: leave the screen open so the filter DNS
+        // can be set again. Browsers stay closed until it is.
+        if (HardDnsBlockManager.isEnabled(this) && !DnsPolicyManager.setFamilyDns(this)) return
 
         val isTarget = hasTargetScreenTitle()
 
@@ -2148,6 +2280,9 @@ class DnsLockAccessibilityService : AccessibilityService() {
         private const val RESET_DELAY_MS = 1200L
         private const val RECHECK_DELAY_MS = 200L
         private const val BROWSER_DNS_BLOCK_COOLDOWN_MS = 800L
+        private const val HARD_DNS_EVAL_THROTTLE_MS = 300L
+        private const val HARD_DNS_MAX_NODES = 3_000
+        private const val HARD_DNS_CHECK_READ_INTERVAL_MS = 700L
         private const val APP_TIMER_TICK_MS = 1_000L
         private const val YOUTUBE_CLOSE_RETRY_MS = 450L
         private const val YOUTUBE_FORCE_CLOSE_ATTEMPTS = 6
