@@ -24,6 +24,7 @@
             android:textSize="13sp" />
 
         <TextView
+            android:id="@+id/reflectionIntro"
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
             android:layout_marginBottom="12dp"
@@ -32,6 +33,7 @@
 
         <!-- Question 1 -->
         <TextView
+            android:id="@+id/reflectionWhyLabel"
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
             android:text="@string/reflection_q_why"
@@ -71,6 +73,7 @@
 
         <!-- Question 2 -->
         <TextView
+            android:id="@+id/reflectionPlanLabel"
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
             android:text="@string/reflection_q_plan"

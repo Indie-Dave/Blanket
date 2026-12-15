@@ -9,8 +9,8 @@ import java.util.Calendar
 
 /**
  * Daily per-app usage limits (Digital Wellbeing–style) and optional complete
- * block windows. Timers and schedules need no password; changes that give an
- * app more time go through [ChangeReflectionDialog] first.
+ * block windows. Timers and schedules need no password, but every change goes
+ * through [ChangeReflectionDialog] first.
  */
 object AppTimersManager {
 

@@ -224,15 +224,19 @@ class AppTimersActivity : AppCompatActivity() {
                     return@setPositiveButton
                 }
 
-                if (AppTimersManager.isLoosening(entry.limitMinutes, entry.blockWindows, total, cleaned)) {
-                    ChangeReflectionDialog.show(
-                        activity = this,
-                        changeSummary = describeChange(entry, total, cleaned),
-                        onConfirmed = { saveTimer(entry, total, cleaned) }
-                    )
-                } else {
-                    saveTimer(entry, total, cleaned)
-                }
+                val unchanged = total.coerceAtLeast(0) == entry.limitMinutes &&
+                    cleaned.toSet() == entry.blockWindows.toSet()
+                if (unchanged) return@setPositiveButton
+
+                // Every change to a timer or blocked times goes through the question form.
+                ChangeReflectionDialog.show(
+                    activity = this,
+                    changeSummary = describeChange(entry, total, cleaned),
+                    loosening = AppTimersManager.isLoosening(
+                        entry.limitMinutes, entry.blockWindows, total, cleaned
+                    ),
+                    onConfirmed = { saveTimer(entry, total, cleaned) }
+                )
             }
             .setNeutralButton(R.string.remove_app_timer) { _, _ ->
                 val doRemove = {

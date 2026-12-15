@@ -12,11 +12,12 @@ import android.widget.TextView
 import androidx.appcompat.app.AlertDialog
 
 /**
- * Question form shown before a change that gives the user more screen time
- * (raising or removing an app timer, shrinking blocked times, turning off
- * doomscroll reminders). It does not forbid the change; it adds friction:
- * four questions, a typed confirmation, and a short wait. Answers that point
- * to doomscrolling ("I'm bored", "probably regret it") double the wait.
+ * Question form shown before every change to an app timer or blocked times,
+ * and before turning off / thinning out doomscroll reminders. It does not
+ * forbid the change; it adds friction: four questions, a typed confirmation,
+ * and a short wait. With [loosening] (the change gives more screen time),
+ * answers that point to doomscrolling ("I'm bored", "probably regret it")
+ * show a warning and double the wait. Stricter changes get matching wording.
  */
 object ChangeReflectionDialog {
 
@@ -28,6 +29,7 @@ object ChangeReflectionDialog {
     fun show(
         activity: Activity,
         changeSummary: String,
+        loosening: Boolean = true,
         onConfirmed: () -> Unit,
         onCancelled: () -> Unit = {}
     ) {
@@ -39,6 +41,16 @@ object ChangeReflectionDialog {
         val phraseLabel = view.findViewById<TextView>(R.id.reflectionPhraseLabel)
         val phraseInput = view.findViewById<EditText>(R.id.reflectionPhraseInput)
         val warning = view.findViewById<TextView>(R.id.reflectionWarning)
+
+        if (!loosening) {
+            view.findViewById<TextView>(R.id.reflectionIntro).setText(R.string.reflection_intro_stricter)
+            view.findViewById<TextView>(R.id.reflectionWhyNeed).setText(R.string.reflection_stricter_too_much)
+            view.findViewById<TextView>(R.id.reflectionWhyRelax).setText(R.string.reflection_stricter_focus)
+            view.findViewById<TextView>(R.id.reflectionWhyBored).setText(R.string.reflection_stricter_asked)
+            view.findViewById<TextView>(R.id.reflectionWhyMore).setText(R.string.reflection_stricter_trying)
+            view.findViewById<TextView>(R.id.reflectionPlanLabel).setText(R.string.reflection_q_plan_stricter)
+            planInput.setHint(R.string.reflection_plan_hint_stricter)
+        }
 
         val phrase = activity.getString(R.string.reflection_phrase)
         summary.text = changeSummary
@@ -52,11 +64,15 @@ object ChangeReflectionDialog {
             .setTitle(R.string.reflection_title)
             .setView(view)
             .setPositiveButton(R.string.reflection_confirm, null)
-            .setNegativeButton(R.string.reflection_cancel, null)
+            .setNegativeButton(
+                if (loosening) R.string.reflection_cancel else R.string.reflection_cancel_stricter,
+                null
+            )
             .setCancelable(true)
             .create()
 
         fun soundsLikeDoomscrolling(): Boolean {
+            if (!loosening) return false
             val why = whyGroup.checkedRadioButtonId
             val tomorrow = tomorrowGroup.checkedRadioButtonId
             return why == R.id.reflectionWhyBored ||

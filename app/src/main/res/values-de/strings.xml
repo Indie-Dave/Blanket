@@ -118,7 +118,7 @@
 
     <string name="app_timers_title">App-Timer</string>
     <string name="app_timers_home_summary">Tägliches Zeitlimit oder Sperre zu bestimmten Uhrzeiten. Kein Passwort nötig — jederzeit ändern.</string>
-    <string name="app_timers_summary">App wählen, um ein Tageslimit und optionale Sperrzeiten zu setzen. Verbleibende Zeit ist immer Limit minus heutige Nutzungszeit vom Telefon (dieselbe Quelle wie Digital Wellbeing). Ist das Limit erreicht oder eine Sperrzeit aktiv, schließt Blanket die App. Tages-Timer werden um Mitternacht zurückgesetzt. Kein Passwort nötig, aber bevor eine App mehr Zeit bekommt, kommen ein paar Fragen.</string>
+    <string name="app_timers_summary">App wählen, um ein Tageslimit und optionale Sperrzeiten zu setzen. Verbleibende Zeit ist immer Limit minus heutige Nutzungszeit vom Telefon (dieselbe Quelle wie Digital Wellbeing). Ist das Limit erreicht oder eine Sperrzeit aktiv, schließt Blanket die App. Tages-Timer werden um Mitternacht zurückgesetzt. Kein Passwort nötig, aber vor jeder Änderung kommen ein paar Fragen.</string>
     <string name="app_timers_search_hint">Apps suchen</string>
     <string name="manage_app_timers">App-Timer verwalten</string>
     <string name="open_usage_access_settings">Nutzungszugriff aktivieren</string>
@@ -255,6 +255,14 @@ Konnte nicht geprüft werden (weiter erlaubt): %1$s</string>
     <!-- Fragebogen, bevor eine App mehr Zeit bekommt -->
     <string name="reflection_title">Kurz innehalten</string>
     <string name="reflection_intro">Du willst dir mehr Bildschirmzeit geben. Antworte ehrlich — es geht um dich.</string>
+    <string name="reflection_intro_stricter">Du machst deine Limits strenger — gut so. Nimm dir kurz Zeit, um sicher zu sein.</string>
+    <string name="reflection_stricter_too_much">Ich nutze diese App zu viel</string>
+    <string name="reflection_stricter_focus">Ich will mich konzentrieren (Schule, Arbeit, Schlaf)</string>
+    <string name="reflection_stricter_asked">Jemand hat mich darum gebeten</string>
+    <string name="reflection_stricter_trying">Ich probiere es nur aus</string>
+    <string name="reflection_q_plan_stricter">Was machst du mit der gesparten Zeit?</string>
+    <string name="reflection_plan_hint_stricter">z. B. lesen, rausgehen, früher schlafen</string>
+    <string name="reflection_cancel_stricter">Nicht ändern</string>
     <string name="reflection_q_why">Warum willst du das ändern?</string>
     <string name="reflection_why_need">Ich brauche es für etwas Bestimmtes (Schule, Arbeit, eine Nachricht)</string>
     <string name="reflection_why_relax">Ich will mich bewusst entspannen</string>
