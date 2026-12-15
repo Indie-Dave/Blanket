@@ -15,7 +15,7 @@ import androidx.annotation.StringRes
 object DnsPolicyManager {
 
     enum class FilterProvider(val host: String, @StringRes val labelRes: Int) {
-        CLEANBROWSING_ADULT("adult-filter.dns.cleanbrowsing.org", R.string.filter_provider_cleanbrowsing),
+        CLEANBROWSING_ADULT("adult-filter-dns.cleanbrowsing.org", R.string.filter_provider_cleanbrowsing),
         CLOUDFLARE_FAMILY("family.cloudflare-dns.com", R.string.filter_provider_cloudflare);
 
         /** The browser check page can only confirm Cloudflare's resolver directly. */
