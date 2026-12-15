@@ -48,6 +48,8 @@ class MainActivity : AppCompatActivity() {
     private lateinit var appTimersStatusText: TextView
     private lateinit var youtubeShortsSwitch: SwitchMaterial
     private lateinit var instagramReelsSwitch: SwitchMaterial
+    private lateinit var doomscrollRemindersSwitch: SwitchMaterial
+    private lateinit var doomscrollIntervalButton: Button
     private lateinit var lockedAlbumNameInput: EditText
     private lateinit var lockedAlbumsEmptyText: TextView
     private lateinit var lockedAlbumsListContainer: LinearLayout
@@ -59,6 +61,7 @@ class MainActivity : AppCompatActivity() {
 
     private var suppressDnsSwitchCallback = false
     private var suppressShortFormSwitchCallback = false
+    private var suppressDoomscrollSwitchCallback = false
     private var wasStopped = false
 
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -94,6 +97,8 @@ class MainActivity : AppCompatActivity() {
         appTimersStatusText = findViewById(R.id.appTimersStatusText)
         youtubeShortsSwitch = findViewById(R.id.youtubeShortsSwitch)
         instagramReelsSwitch = findViewById(R.id.instagramReelsSwitch)
+        doomscrollRemindersSwitch = findViewById(R.id.doomscrollRemindersSwitch)
+        doomscrollIntervalButton = findViewById(R.id.doomscrollIntervalButton)
         lockedAlbumNameInput = findViewById(R.id.lockedAlbumNameInput)
         lockedAlbumsEmptyText = findViewById(R.id.lockedAlbumsEmptyText)
         lockedAlbumsListContainer = findViewById(R.id.lockedAlbumsListContainer)
@@ -179,6 +184,13 @@ class MainActivity : AppCompatActivity() {
             ShortFormBlockManager.setInstagramReelsBlocked(this, isChecked)
         }
 
+        doomscrollRemindersSwitch.setOnCheckedChangeListener { _, isChecked ->
+            if (suppressDoomscrollSwitchCallback) return@setOnCheckedChangeListener
+            onDoomscrollRemindersToggled(isChecked)
+        }
+
+        doomscrollIntervalButton.setOnClickListener { showDoomscrollIntervalPicker() }
+
         InstalledAppsCache.preload(this)
         DeviceAuth.hideUntilUnlocked(this)
     }
@@ -229,6 +241,7 @@ class MainActivity : AppCompatActivity() {
             refreshLockedAlbumsList()
             refreshPasswordAndDnsStatus()
             refreshShortFormSwitches()
+            refreshDoomscrollSettings()
             refreshHardDnsStatus()
             if (showBrowserCheckSummary) {
                 showBrowserCheckSummary = false
@@ -319,6 +332,67 @@ class MainActivity : AppCompatActivity() {
         youtubeShortsSwitch.isChecked = ShortFormBlockManager.isYoutubeShortsBlocked(this)
         instagramReelsSwitch.isChecked = ShortFormBlockManager.isInstagramReelsBlocked(this)
         suppressShortFormSwitchCallback = false
+    }
+
+    private fun refreshDoomscrollSettings() {
+        val enabled = DoomscrollReminderManager.isEnabled(this)
+        suppressDoomscrollSwitchCallback = true
+        doomscrollRemindersSwitch.isChecked = enabled
+        suppressDoomscrollSwitchCallback = false
+        doomscrollIntervalButton.isEnabled = enabled
+        doomscrollIntervalButton.text = getString(
+            R.string.doomscroll_interval_button,
+            DoomscrollReminderManager.getIntervalMinutes(this)
+        )
+    }
+
+    private fun onDoomscrollRemindersToggled(enabled: Boolean) {
+        if (enabled) {
+            DoomscrollReminderManager.setEnabled(this, true)
+            refreshDoomscrollSettings()
+            return
+        }
+        // Turning reminders off makes doomscrolling easier: ask first.
+        ChangeReflectionDialog.show(
+            activity = this,
+            changeSummary = getString(R.string.doomscroll_reflection_disable),
+            onConfirmed = {
+                DoomscrollReminderManager.setEnabled(this, false)
+                refreshDoomscrollSettings()
+            },
+            onCancelled = { refreshDoomscrollSettings() }
+        )
+    }
+
+    private fun showDoomscrollIntervalPicker() {
+        val options = DoomscrollReminderManager.INTERVAL_OPTIONS_MINUTES
+        val current = DoomscrollReminderManager.getIntervalMinutes(this)
+        val labels = options.map { getString(R.string.doomscroll_interval_option, it) }.toTypedArray()
+        AlertDialog.Builder(this)
+            .setTitle(R.string.doomscroll_interval_title)
+            .setSingleChoiceItems(labels, options.indexOf(current)) { dialog, which ->
+                dialog.dismiss()
+                val chosen = options[which]
+                if (chosen == current) return@setSingleChoiceItems
+                val apply = {
+                    DoomscrollReminderManager.setIntervalMinutes(this, chosen)
+                    refreshDoomscrollSettings()
+                }
+                if (chosen > current) {
+                    // Rarer reminders = more uninterrupted scrolling: ask first.
+                    ChangeReflectionDialog.show(
+                        activity = this,
+                        changeSummary = getString(
+                            R.string.doomscroll_reflection_interval, current, chosen
+                        ),
+                        onConfirmed = apply
+                    )
+                } else {
+                    apply()
+                }
+            }
+            .setNegativeButton(android.R.string.cancel, null)
+            .show()
     }
 
     private fun refreshPasswordAndDnsStatus() {

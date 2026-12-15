@@ -9,8 +9,8 @@ import java.util.Calendar
 
 /**
  * Daily per-app usage limits (Digital Wellbeing–style) and optional complete
- * block windows. Timers and schedules can be set and changed freely without
- * a password.
+ * block windows. Timers and schedules need no password; changes that give an
+ * app more time go through [ChangeReflectionDialog] first.
  */
 object AppTimersManager {
 
@@ -97,6 +97,29 @@ object AppTimersManager {
             map[packageName] = cleaned
         }
         writeWindows(context, map)
+    }
+
+    /**
+     * True when going from the old settings to the new ones gives the app more
+     * time: the daily limit goes up or is removed, or any minute of the day that
+     * was blocked is no longer blocked. Adding or tightening limits is not loosening.
+     */
+    fun isLoosening(
+        oldLimitMinutes: Int,
+        oldWindows: List<BlockWindow>,
+        newLimitMinutes: Int,
+        newWindows: List<BlockWindow>
+    ): Boolean {
+        if (oldLimitMinutes > 0 && (newLimitMinutes <= 0 || newLimitMinutes > oldLimitMinutes)) {
+            return true
+        }
+        if (oldWindows.isEmpty()) return false
+        for (minute in 0 until MINUTES_PER_DAY) {
+            if (oldWindows.any { it.contains(minute) } && newWindows.none { it.contains(minute) }) {
+                return true
+            }
+        }
+        return false
     }
 
     fun isInBlockWindow(context: Context, packageName: String): Boolean {

@@ -115,6 +115,13 @@ class DnsLockAccessibilityService : AccessibilityService() {
     private var lastAlbumLockEvalAt = 0L
     private var albumLockSuppressUntil = 0L
     private var lastHardDnsEvalAt = 0L
+    private var doomscrollPackage: String? = null
+    private var doomscrollActiveMs = 0L
+    private var doomscrollLastTickAt = 0L
+    private var doomscrollLastSeenAt = 0L
+    private var doomscrollNextReminderAtMs = 0L
+    private var doomscrollReminderCount = 0
+    private var doomscrollTicking = false
     private val hardDnsKickSuppressUntil = mutableMapOf<String, Long>()
 
     /** Puts the filter DNS back the moment anything changes Private DNS (needs the adb grant). */
@@ -141,6 +148,7 @@ class DnsLockAccessibilityService : AccessibilityService() {
     private val browserDnsCheckReadRunnable = Runnable { readBrowserDnsCheckPage() }
     private val appTimerRecheckRunnable = Runnable { evaluateAppTimerLimit(fromRecheck = true) }
     private val clearAppTimerRunnable = Runnable { clearAppTimerMonitor() }
+    private val doomscrollTickRunnable = Runnable { tickDoomscroll() }
     private val screenReceiver = object : BroadcastReceiver() {
         override fun onReceive(context: Context?, intent: Intent?) {
             when (intent?.action) {
@@ -148,6 +156,7 @@ class DnsLockAccessibilityService : AccessibilityService() {
                     lockAllAlbums()
                     UsageStatsHelper.invalidateCache()
                     onTimerScreenOff()
+                    DoomscrollReminderOverlay.hide()
                 }
                 Intent.ACTION_SCREEN_ON,
                 Intent.ACTION_USER_PRESENT -> {
@@ -198,6 +207,7 @@ class DnsLockAccessibilityService : AccessibilityService() {
         }
         contentResolver.unregisterContentObserver(privateDnsObserver)
         handler.removeCallbacksAndMessages(null)
+        DoomscrollReminderOverlay.hide()
         lockAllAlbums()
         super.onDestroy()
     }
@@ -211,6 +221,7 @@ class DnsLockAccessibilityService : AccessibilityService() {
                 rememberAccessibilityEvent(event)
                 evaluateBlockedApp(event)
                 evaluateAppTimer(event)
+                evaluateDoomscroll(event)
                 evaluateAccessibilityAndDismiss(fromRecheck = false)
                 evaluateForceStopAndDismiss(event, fromRecheck = false, force = true)
                 maybeBlockUninstall(event)
@@ -226,6 +237,7 @@ class DnsLockAccessibilityService : AccessibilityService() {
                 if (now - lastAppTimerEvalAt >= APP_TIMER_EVENT_THROTTLE_MS) {
                     lastAppTimerEvalAt = now
                     evaluateAppTimer(event)
+                    evaluateDoomscroll(event)
                 }
                 evaluateAccessibilityAndDismiss(fromRecheck = false)
                 evaluateForceStopAndDismiss(event, fromRecheck = false, force = false)
@@ -373,6 +385,104 @@ class DnsLockAccessibilityService : AccessibilityService() {
             }
         }
         return out
+    }
+
+    /**
+     * Doomscroll reminders: counts how long Instagram / YouTube stay in front
+     * (screen on, unlocked) and shows [DoomscrollReminderOverlay] every few
+     * minutes. Short trips to other apps keep the session going; it resets
+     * after [DOOMSCROLL_SESSION_GAP_MS] away.
+     */
+    private fun evaluateDoomscroll(event: AccessibilityEvent) {
+        val pkg = resolveForegroundPackage(event) ?: return
+        if (pkg == packageName || isOverlayTransientPackage(pkg)) return
+
+        if (!DoomscrollReminderManager.isTargetPackage(pkg)) {
+            // Left the app (Home, another app): drop a reminder that is still up.
+            if (DoomscrollReminderOverlay.isShowing()) DoomscrollReminderOverlay.hide()
+            return
+        }
+        if (!DoomscrollReminderManager.isEnabled(this)) return
+
+        val now = System.currentTimeMillis()
+        if (doomscrollPackage == null || now - doomscrollLastSeenAt > DOOMSCROLL_SESSION_GAP_MS) {
+            doomscrollActiveMs = 0L
+            doomscrollReminderCount = 0
+            doomscrollNextReminderAtMs = DoomscrollReminderManager.nextGapMs(this, 0)
+        }
+        doomscrollPackage = pkg
+        doomscrollLastSeenAt = now
+        if (!doomscrollTicking) {
+            doomscrollTicking = true
+            doomscrollLastTickAt = now
+            handler.postDelayed(doomscrollTickRunnable, DOOMSCROLL_TICK_MS)
+        }
+    }
+
+    private fun tickDoomscroll() {
+        val pkg = doomscrollPackage
+        if (pkg == null || !DoomscrollReminderManager.isEnabled(this)) {
+            endDoomscrollSession()
+            return
+        }
+        val now = System.currentTimeMillis()
+        val elapsed = (now - doomscrollLastTickAt).coerceIn(0L, DOOMSCROLL_TICK_MS * 2)
+        doomscrollLastTickAt = now
+
+        val standby = isTimerStandby()
+        if (standby) DoomscrollReminderOverlay.hide()
+        val inFront = !standby &&
+            (DoomscrollReminderOverlay.isShowing() || isTimedAppStillForeground(pkg))
+
+        if (inFront) {
+            doomscrollActiveMs += elapsed
+            doomscrollLastSeenAt = now
+            if (!DoomscrollReminderOverlay.isShowing() &&
+                doomscrollActiveMs >= doomscrollNextReminderAtMs
+            ) {
+                showDoomscrollReminder(pkg)
+            }
+        } else if (now - doomscrollLastSeenAt > DOOMSCROLL_SESSION_GAP_MS) {
+            endDoomscrollSession()
+            return
+        }
+        handler.postDelayed(doomscrollTickRunnable, DOOMSCROLL_TICK_MS)
+    }
+
+    private fun showDoomscrollReminder(pkg: String) {
+        doomscrollReminderCount++
+        doomscrollNextReminderAtMs = doomscrollActiveMs +
+            DoomscrollReminderManager.nextGapMs(this, doomscrollReminderCount)
+        val minutes = (doomscrollActiveMs / 60_000L).toInt().coerceAtLeast(1)
+        DoomscrollReminderOverlay.show(
+            context = this,
+            appName = BlockedAppsManager.getAppDisplayName(this, pkg),
+            minutes = minutes,
+            reminderNumber = doomscrollReminderCount,
+            continueLockSeconds = DoomscrollReminderManager.continueLockSeconds(doomscrollReminderCount),
+            onClose = { closeDoomscrollApp(pkg) },
+            onContinue = {}
+        )
+    }
+
+    private fun closeDoomscrollApp(pkg: String) {
+        if (ShortFormBlockManager.isYoutubePackage(pkg)) {
+            if (!forceCloseYoutube(pkg)) {
+                handler.postDelayed({ sweepYoutubePictureInPicture(pkg) }, YOUTUBE_CLOSE_RETRY_MS)
+            }
+        } else {
+            performGlobalAction(GLOBAL_ACTION_HOME)
+        }
+    }
+
+    private fun endDoomscrollSession() {
+        handler.removeCallbacks(doomscrollTickRunnable)
+        doomscrollTicking = false
+        doomscrollPackage = null
+        doomscrollActiveMs = 0L
+        doomscrollReminderCount = 0
+        doomscrollNextReminderAtMs = 0L
+        DoomscrollReminderOverlay.hide()
     }
 
     private fun evaluateBlockedApp(event: AccessibilityEvent) {
@@ -2258,6 +2368,7 @@ class DnsLockAccessibilityService : AccessibilityService() {
         sessionScreenOffMs = 0L
         youtubeForceCloseAttempts = 0
         AppTimerCountdownOverlay.stop()
+        endDoomscrollSession()
         lockAllAlbums()
     }
 
@@ -2284,6 +2395,8 @@ class DnsLockAccessibilityService : AccessibilityService() {
         private const val HARD_DNS_MAX_NODES = 3_000
         private const val HARD_DNS_CHECK_READ_INTERVAL_MS = 700L
         private const val APP_TIMER_TICK_MS = 1_000L
+        private const val DOOMSCROLL_TICK_MS = 5_000L
+        private const val DOOMSCROLL_SESSION_GAP_MS = 5 * 60_000L
         private const val YOUTUBE_CLOSE_RETRY_MS = 450L
         private const val YOUTUBE_FORCE_CLOSE_ATTEMPTS = 6
         private const val USAGE_STATS_REFRESH_MS = 15_000L

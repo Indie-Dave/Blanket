@@ -91,7 +91,7 @@
 
     <string name="app_timers_title">App-Timer</string>
     <string name="app_timers_home_summary">Tägliches Zeitlimit oder Sperre zu bestimmten Uhrzeiten. Kein Passwort nötig — jederzeit ändern.</string>
-    <string name="app_timers_summary">App wählen, um ein Tageslimit und optionale Sperrzeiten zu setzen. Verbleibende Zeit ist immer Limit minus heutige Nutzungszeit vom Telefon (dieselbe Quelle wie Digital Wellbeing). Ist das Limit erreicht oder eine Sperrzeit aktiv, schließt Blanket die App. Tages-Timer werden um Mitternacht zurückgesetzt. Kein Passwort nötig.</string>
+    <string name="app_timers_summary">App wählen, um ein Tageslimit und optionale Sperrzeiten zu setzen. Verbleibende Zeit ist immer Limit minus heutige Nutzungszeit vom Telefon (dieselbe Quelle wie Digital Wellbeing). Ist das Limit erreicht oder eine Sperrzeit aktiv, schließt Blanket die App. Tages-Timer werden um Mitternacht zurückgesetzt. Kein Passwort nötig, aber bevor eine App mehr Zeit bekommt, kommen ein paar Fragen.</string>
     <string name="app_timers_search_hint">Apps suchen</string>
     <string name="manage_app_timers">App-Timer verwalten</string>
     <string name="open_usage_access_settings">Nutzungszugriff aktivieren</string>
@@ -224,4 +224,55 @@ Konnte nicht geprüft werden (weiter erlaubt): %1$s</string>
     <string name="hard_dns_browser_bypassing_reason">%1$s umgeht den DNS-Filter mit eigenem Secure DNS. Lösche seine Daten oder installiere ihn neu und tippe dann in Blanket auf Browser erneut prüfen.</string>
     <string name="hard_dns_checking_title">Browser wird geprüft</string>
     <string name="hard_dns_checking_reason">Blanket prüft, welches DNS %1$s nutzt. Das dauert ein paar Sekunden.</string>
+
+    <!-- Fragebogen, bevor eine App mehr Zeit bekommt -->
+    <string name="reflection_title">Kurz innehalten</string>
+    <string name="reflection_intro">Du willst dir mehr Bildschirmzeit geben. Antworte ehrlich — es geht um dich.</string>
+    <string name="reflection_q_why">Warum willst du das ändern?</string>
+    <string name="reflection_why_need">Ich brauche es für etwas Bestimmtes (Schule, Arbeit, eine Nachricht)</string>
+    <string name="reflection_why_relax">Ich will mich bewusst entspannen</string>
+    <string name="reflection_why_bored">Mir ist langweilig</string>
+    <string name="reflection_why_more">Ich will nur noch ein paar Minuten</string>
+    <string name="reflection_q_plan">Was genau machst du mit der zusätzlichen Zeit?</string>
+    <string name="reflection_plan_hint">z. B. die Vorlesung für die Prüfung morgen ansehen</string>
+    <string name="reflection_q_tomorrow">Wirst du morgen froh über diese Änderung sein?</string>
+    <string name="reflection_tomorrow_yes">Ja</string>
+    <string name="reflection_tomorrow_unsure">Weiß nicht</string>
+    <string name="reflection_tomorrow_no">Eher nicht</string>
+    <string name="reflection_q_phrase">Tippe \"%1$s\" zur Bestätigung</string>
+    <string name="reflection_phrase">Ich entscheide mich bewusst dafür</string>
+    <string name="reflection_doomscroll_warning">Das klingt nach Doomscrolling. Der Feed ist später auch noch da — leg das Handy erst einmal 10 Minuten weg.</string>
+    <string name="reflection_confirm">Trotzdem ändern</string>
+    <string name="reflection_confirm_wait">Trotzdem ändern (%1$d)</string>
+    <string name="reflection_cancel">Limit behalten</string>
+    <string name="reflection_value_none">keins</string>
+    <string name="reflection_change_app">%1$s</string>
+    <string name="reflection_change_limit">Tageslimit: %1$s → %2$s</string>
+    <string name="reflection_change_windows">Gesperrte Zeiten: %1$s → %2$s</string>
+    <string name="reflection_change_used_today">Heute schon genutzt: %1$s</string>
+
+    <!-- Doomscroll-Erinnerungen -->
+    <string name="doomscroll_title">Doomscroll-Erinnerungen</string>
+    <string name="doomscroll_summary">Solange Instagram oder YouTube offen sind, unterbricht dich Blanket alle paar Minuten und fragt, ob du wirklich weiterscrollen willst. Je länger du bleibst, desto öfter kommt die Erinnerung. Ausschalten oder seltener stellen geht erst nach ein paar Fragen.</string>
+    <string name="doomscroll_switch">Erinnere mich, mit dem Scrollen auf Instagram und YouTube aufzuhören</string>
+    <string name="doomscroll_interval_button">Erinnern alle %1$d Min.</string>
+    <string name="doomscroll_interval_title">Erinnern nach</string>
+    <string name="doomscroll_interval_option">%1$d Minuten</string>
+    <string name="doomscroll_reflection_disable">Doomscroll-Erinnerungen für Instagram und YouTube ausschalten</string>
+    <string name="doomscroll_reflection_interval">Doomscroll-Erinnerungen: alle %1$d Min. → alle %2$d Min.</string>
+    <plurals name="doomscroll_reminder_title">
+        <item quantity="one">Du bist seit %2$d Minute auf %1$s</item>
+        <item quantity="other">Du bist seit %2$d Minuten auf %1$s</item>
+    </plurals>
+    <string-array name="doomscroll_reminder_messages">
+        <item>Ist das gerade wirklich, was du tun willst?</item>
+        <item>Atme kurz durch. Wofür hast du die App geöffnet?</item>
+        <item>Der Feed hört nie auf. Du entscheidest, wann Schluss ist.</item>
+        <item>Wie wäre etwas, an das du dich morgen noch erinnerst?</item>
+        <item>Leg das Handy weg, streck dich und trink ein Glas Wasser.</item>
+    </string-array>
+    <string name="doomscroll_reminder_count">Erinnerung Nr. %1$d in dieser Sitzung</string>
+    <string name="doomscroll_close_app">%1$s schließen</string>
+    <string name="doomscroll_keep_scrolling">Weiterscrollen</string>
+    <string name="doomscroll_keep_scrolling_wait">Weiterscrollen (%1$d)</string>
 </resources>

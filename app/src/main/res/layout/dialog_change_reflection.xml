@@ -1,0 +1,153 @@
+<?xml version="1.0" encoding="utf-8"?>
+<ScrollView xmlns:android="http://schemas.android.com/apk/res/android"
+    android:layout_width="match_parent"
+    android:layout_height="wrap_content"
+    android:overScrollMode="ifContentScrolls">
+
+    <LinearLayout
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:orientation="vertical"
+        android:paddingHorizontal="24dp"
+        android:paddingTop="8dp"
+        android:paddingBottom="4dp">
+
+        <TextView
+            android:id="@+id/reflectionChangeSummary"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginBottom="12dp"
+            android:background="@drawable/protection_alert_background"
+            android:lineSpacingExtra="2dp"
+            android:padding="12dp"
+            android:textColor="@color/black"
+            android:textSize="13sp" />
+
+        <TextView
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginBottom="12dp"
+            android:text="@string/reflection_intro"
+            android:textSize="13sp" />
+
+        <!-- Question 1 -->
+        <TextView
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:text="@string/reflection_q_why"
+            android:textSize="14sp"
+            android:textStyle="bold" />
+
+        <RadioGroup
+            android:id="@+id/reflectionWhyGroup"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginBottom="12dp">
+
+            <RadioButton
+                android:id="@+id/reflectionWhyNeed"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:text="@string/reflection_why_need" />
+
+            <RadioButton
+                android:id="@+id/reflectionWhyRelax"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:text="@string/reflection_why_relax" />
+
+            <RadioButton
+                android:id="@+id/reflectionWhyBored"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:text="@string/reflection_why_bored" />
+
+            <RadioButton
+                android:id="@+id/reflectionWhyMore"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:text="@string/reflection_why_more" />
+        </RadioGroup>
+
+        <!-- Question 2 -->
+        <TextView
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:text="@string/reflection_q_plan"
+            android:textSize="14sp"
+            android:textStyle="bold" />
+
+        <EditText
+            android:id="@+id/reflectionPlanInput"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginBottom="12dp"
+            android:hint="@string/reflection_plan_hint"
+            android:importantForAutofill="no"
+            android:inputType="textCapSentences|textMultiLine"
+            android:maxLines="3" />
+
+        <!-- Question 3 -->
+        <TextView
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:text="@string/reflection_q_tomorrow"
+            android:textSize="14sp"
+            android:textStyle="bold" />
+
+        <RadioGroup
+            android:id="@+id/reflectionTomorrowGroup"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginBottom="12dp">
+
+            <RadioButton
+                android:id="@+id/reflectionTomorrowYes"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:text="@string/reflection_tomorrow_yes" />
+
+            <RadioButton
+                android:id="@+id/reflectionTomorrowUnsure"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:text="@string/reflection_tomorrow_unsure" />
+
+            <RadioButton
+                android:id="@+id/reflectionTomorrowNo"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:text="@string/reflection_tomorrow_no" />
+        </RadioGroup>
+
+        <!-- Question 4 -->
+        <TextView
+            android:id="@+id/reflectionPhraseLabel"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:textSize="14sp"
+            android:textStyle="bold" />
+
+        <EditText
+            android:id="@+id/reflectionPhraseInput"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:importantForAutofill="no"
+            android:inputType="text|textNoSuggestions"
+            android:maxLines="1" />
+
+        <TextView
+            android:id="@+id/reflectionWarning"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="12dp"
+            android:background="@drawable/protection_alert_background"
+            android:lineSpacingExtra="2dp"
+            android:padding="12dp"
+            android:text="@string/reflection_doomscroll_warning"
+            android:textColor="@color/purple_700"
+            android:textSize="13sp"
+            android:visibility="gone" />
+
+    </LinearLayout>
+</ScrollView>
