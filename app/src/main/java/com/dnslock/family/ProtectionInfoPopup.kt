@@ -79,7 +79,7 @@ object ProtectionInfoPopup {
         show(
             context = context,
             title = context.getString(R.string.hard_dns_filter_off_title),
-            message = context.getString(R.string.hard_dns_filter_off_reason, DnsPolicyManager.TARGET_HOST)
+            message = context.getString(R.string.hard_dns_filter_off_reason, DnsPolicyManager.targetHost(context))
         )
     }
 

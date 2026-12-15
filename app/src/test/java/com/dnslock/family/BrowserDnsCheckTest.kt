@@ -47,4 +47,11 @@ class BrowserDnsCheckTest {
         )
         assertEquals(BrowserResult.PASSED, BrowserDnsCheck.evaluatePage(texts, true))
     }
+
+    @Test
+    fun nonCloudflareFilterExpectsOtherResolver() {
+        assertEquals(BrowserResult.PASSED, BrowserDnsCheck.evaluatePage(page("No", "No", "No"), false, filterIsCloudflare = false))
+        assertEquals(BrowserResult.BYPASSING, BrowserDnsCheck.evaluatePage(page("Yes", "Yes", "No"), false, filterIsCloudflare = false))
+        assertEquals(BrowserResult.BYPASSING, BrowserDnsCheck.evaluatePage(page("Yes", "No", "Yes"), false, filterIsCloudflare = false))
+    }
 }

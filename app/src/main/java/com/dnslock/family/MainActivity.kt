@@ -57,6 +57,8 @@ class MainActivity : AppCompatActivity() {
     private lateinit var hardDnsBrowsersText: TextView
     private lateinit var hardDnsGrantText: TextView
     private lateinit var hardDnsBlockButton: Button
+    private lateinit var hardDnsSummaryText: TextView
+    private lateinit var setup: SetupController
     private var showBrowserCheckSummary = false
 
     private var suppressDnsSwitchCallback = false
@@ -106,8 +108,12 @@ class MainActivity : AppCompatActivity() {
         hardDnsBrowsersText = findViewById(R.id.hardDnsBrowsersText)
         hardDnsGrantText = findViewById(R.id.hardDnsGrantText)
         hardDnsBlockButton = findViewById(R.id.hardDnsBlockButton)
-        findViewById<TextView>(R.id.hardDnsSummaryText).text =
-            getString(R.string.hard_dns_summary, DnsPolicyManager.TARGET_HOST)
+        hardDnsSummaryText = findViewById(R.id.hardDnsSummaryText)
+        setup = SetupController(this) {
+            refreshStatus()
+            refreshPasswordAndDnsStatus()
+            refreshHardDnsStatus()
+        }
         hardDnsBlockButton.setOnClickListener { onHardDnsBlockClicked() }
         showBrowserCheckSummary =
             intent?.getBooleanExtra(BrowserDnsCheck.EXTRA_CHECK_FINISHED, false) == true
@@ -247,6 +253,7 @@ class MainActivity : AppCompatActivity() {
                 showBrowserCheckSummary = false
                 showBrowserCheckSummaryDialog()
             }
+            setup.onResumed()
         }
     }
 
@@ -450,17 +457,18 @@ class MainActivity : AppCompatActivity() {
             return
         }
 
-        if (!DnsPolicyManager.setFamilyDns(this)) {
+        if (!DnsPolicyManager.setFilterDns(this)) {
             AlertDialog.Builder(this)
                 .setTitle(R.string.hard_dns_needs_dns_title)
                 .setMessage(
                     getString(
                         R.string.hard_dns_needs_dns_message,
-                        DnsPolicyManager.TARGET_HOST,
+                        DnsPolicyManager.targetHost(this),
                         DnsPolicyManager.ADB_GRANT_COMMAND
                     )
                 )
-                .setPositiveButton(android.R.string.ok, null)
+                .setPositiveButton(R.string.hard_dns_set_now) { _, _ -> setup.startFilterDnsSetup() }
+                .setNegativeButton(android.R.string.cancel, null)
                 .show()
             refreshStatus()
             return
@@ -468,7 +476,7 @@ class MainActivity : AppCompatActivity() {
 
         AlertDialog.Builder(this)
             .setTitle(R.string.hard_dns_confirm_title)
-            .setMessage(getString(R.string.hard_dns_confirm_message, DnsPolicyManager.TARGET_HOST))
+            .setMessage(getString(R.string.hard_dns_confirm_message, DnsPolicyManager.targetHost(this)))
             .setNegativeButton(android.R.string.cancel, null)
             .setPositiveButton(R.string.hard_dns_confirm_button) { _, _ ->
                 HardDnsBlockManager.enable(this)
@@ -494,6 +502,7 @@ class MainActivity : AppCompatActivity() {
     }
 
     private fun refreshHardDnsStatus() {
+        hardDnsSummaryText.text = getString(R.string.hard_dns_summary, DnsPolicyManager.targetHost(this))
         val enabled = HardDnsBlockManager.isEnabled(this)
         hardDnsBlockButton.text = getString(
             if (enabled) R.string.hard_dns_recheck_button else R.string.hard_dns_button
@@ -501,8 +510,8 @@ class MainActivity : AppCompatActivity() {
 
         hardDnsStatusText.text = when {
             !enabled -> getString(R.string.hard_dns_status_off)
-            !DnsPolicyManager.isFamilyDnsSet(this) ->
-                getString(R.string.hard_dns_status_on_filter_off, DnsPolicyManager.TARGET_HOST)
+            !DnsPolicyManager.isFilterDnsSet(this) ->
+                getString(R.string.hard_dns_status_on_filter_off, DnsPolicyManager.targetHost(this))
             else -> getString(
                 R.string.hard_dns_status_on,
                 DateFormat.getDateTimeInstance(DateFormat.MEDIUM, DateFormat.SHORT)
@@ -836,7 +845,7 @@ class MainActivity : AppCompatActivity() {
     }
 
     private fun refreshStatus() {
-        val isSet = DnsPolicyManager.isFamilyDnsSet(this)
+        val isSet = DnsPolicyManager.isFilterDnsSet(this)
         dnsStatusDot.setBackgroundResource(
             if (isSet) R.drawable.dns_indicator_dot_active
             else R.drawable.dns_indicator_dot_inactive

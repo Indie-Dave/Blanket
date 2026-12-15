@@ -9,7 +9,7 @@ import android.net.Uri
  * Permanent "hard block" of the adult-content filter DNS.
  *
  * Once enabled it cannot be turned off from the app, not even with the password:
- * - system Private DNS is forced to [DnsPolicyManager.TARGET_HOST] (rewritten on
+ * - system Private DNS is forced to the chosen filter ([DnsPolicyManager.targetHost]) (rewritten on
  *   every change when the adb WRITE_SECURE_SETTINGS grant is present),
  * - DNS and browser Secure DNS settings screens stay blocked with no unlock window,
  * - Blanket's accessibility service can no longer be switched off with the password,

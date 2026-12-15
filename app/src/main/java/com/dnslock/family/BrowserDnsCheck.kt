@@ -24,6 +24,12 @@ import java.util.UUID
  * Before the browsers, the app runs the same is-cf lookup itself. Only if the
  * system path is detected as Cloudflare is "Connected no" treated as a bypass,
  * so a resolver quirk can't mark every browser as bypassing.
+ *
+ * With a non-Cloudflare filter (CleanBrowsing) the expected result flips: a browser
+ * on the system Private DNS shows "Connected no", and "Connected yes" means it
+ * resolves through Cloudflare itself, i.e. around the filter. Third-party DoH
+ * providers other than Cloudflare can't be told apart from the system path on this
+ * page; browser Secure DNS settings screens are blocked so they can't be switched on.
  */
 object BrowserDnsCheck {
 
@@ -39,6 +45,7 @@ object BrowserDnsCheck {
     private var appContext: Context? = null
     private var returnToApp = false
     private var systemPathDetectable = false
+    private var filterIsCloudflare = true
 
     @Volatile
     private var running = false
@@ -67,6 +74,7 @@ object BrowserDnsCheck {
         this.returnToApp = returnToApp
         queue.clear()
         queue.addAll(browsers)
+        filterIsCloudflare = DnsPolicyManager.getProvider(ctx).isCloudflare
 
         Thread {
             val detectable = probeSystemResolverIsCloudflare()
@@ -88,7 +96,7 @@ object BrowserDnsCheck {
     /** Called by the accessibility service with the texts of the browser's window. */
     fun onPageTexts(packageName: String, texts: List<String>) {
         if (!running || packageName != currentPackage) return
-        val result = evaluatePage(texts, systemPathDetectable) ?: return
+        val result = evaluatePage(texts, systemPathDetectable, filterIsCloudflare) ?: return
         finishCurrent(result)
     }
 
@@ -169,12 +177,20 @@ object BrowserDnsCheck {
      * Reads the check page's debug table. Returns null while the page is still
      * loading or its lookups have not finished.
      */
-    fun evaluatePage(texts: List<String>, systemPathDetectable: Boolean): BrowserResult? {
+    fun evaluatePage(
+        texts: List<String>,
+        systemPathDetectable: Boolean,
+        filterIsCloudflare: Boolean = true
+    ): BrowserResult? {
         val normalized = texts.map { it.trim().replace(Regex("\\s+"), " ").lowercase() }
         val connected = readValue(normalized, LABEL_CONNECTED) ?: return null
         // The page resolves these in order (Connected, DoT, DoH): wait for the last.
         readValue(normalized, LABEL_DOT) ?: return null
         val doh = readValue(normalized, LABEL_DOH) ?: return null
+
+        if (!filterIsCloudflare) {
+            return if (doh || connected) BrowserResult.BYPASSING else BrowserResult.PASSED
+        }
 
         return when {
             doh -> BrowserResult.BYPASSING

@@ -86,6 +86,33 @@
     <string name="dns_status_host">Private DNS: %1$s</string>
     <string name="dns_status_unknown_host">unknown</string>
     <string name="dns_status_mode">Private DNS mode: %1$s</string>
+    <!-- One-tap filter DNS + quick setup -->
+    <string name="filter_provider_cleanbrowsing">CleanBrowsing Adult Filter</string>
+    <string name="filter_provider_cloudflare">Cloudflare for Families</string>
+    <string name="filter_provider_status">Filter: %1$s (%2$s)</string>
+    <string name="filter_dns_active">Adult filter DNS is active ✓</string>
+    <string name="set_filter_dns_button">Set adult filter DNS</string>
+    <string name="change_filter_provider">Change filter</string>
+    <string name="filter_provider_title">Choose the DNS filter</string>
+    <string name="filter_provider_changed">Filter changed to %1$s</string>
+    <string name="dns_setup_started">Setting Private DNS for you… don\'t touch the screen for a few seconds.</string>
+    <string name="dns_setup_done">Adult filter DNS is on: %1$s</string>
+    <string name="dns_setup_already">Adult filter DNS is already active</string>
+    <string name="dns_setup_manual_fallback">Couldn\'t finish automatically. %1$s is copied — tap Private DNS → Private DNS provider hostname, paste it and tap Save.</string>
+    <string name="dns_setup_needs_accessibility">Turn on Blanket\'s background protection (accessibility) first — Blanket uses it to fill in the DNS setting for you.</string>
+    <string name="hard_dns_set_now">Set it now</string>
+    <string name="setup_title">Quick setup</string>
+    <string name="setup_summary">Blanket does everything it can by itself. Android only needs you to confirm these steps.</string>
+    <string name="setup_step_password">Choose a parent password</string>
+    <string name="setup_step_accessibility">Turn on background protection</string>
+    <string name="setup_step_dns">Set the adult filter DNS</string>
+    <string name="setup_step_battery">Let Blanket run in the background</string>
+    <string name="setup_step_done">✓  %1$s</string>
+    <string name="setup_step_todo">○  %1$s</string>
+    <string name="setup_start">Start setup</string>
+    <string name="setup_continue">Continue setup</string>
+    <string name="setup_hint_accessibility">Tap Blanket and switch it on. If Android says the setting is restricted: App info → ⋮ → Allow restricted settings, then try again.</string>
+    <string name="setup_complete">Setup complete — Blanket is protecting this phone.</string>
     <string name="dns_browser_blocked_title">DNS settings blocked</string>
     <string name="dns_browser_blocked_reason">Changing DNS in the browser is not allowed while protection is active.</string>
 

@@ -128,7 +128,7 @@ class DnsLockAccessibilityService : AccessibilityService() {
     private val privateDnsObserver = object : ContentObserver(Handler(Looper.getMainLooper())) {
         override fun onChange(selfChange: Boolean) {
             if (HardDnsBlockManager.isEnabled(this@DnsLockAccessibilityService)) {
-                DnsPolicyManager.setFamilyDns(this@DnsLockAccessibilityService)
+                DnsPolicyManager.setFilterDns(this@DnsLockAccessibilityService)
             }
         }
     }
@@ -146,6 +146,8 @@ class DnsLockAccessibilityService : AccessibilityService() {
     }
     private val browserDnsRecheckRunnable = Runnable { blockBrowserDnsScreen(fromRecheck = true) }
     private val browserDnsCheckReadRunnable = Runnable { readBrowserDnsCheckPage() }
+    private val dnsAutomator by lazy { PrivateDnsAutomator(this, settingsPackages) }
+    private val dnsAutoSetupRunnable = Runnable { runDnsAutoSetup() }
     private val appTimerRecheckRunnable = Runnable { evaluateAppTimerLimit(fromRecheck = true) }
     private val clearAppTimerRunnable = Runnable { clearAppTimerMonitor() }
     private val doomscrollTickRunnable = Runnable { tickDoomscroll() }
@@ -185,8 +187,10 @@ class DnsLockAccessibilityService : AccessibilityService() {
             DnsPolicyManager.privateDnsSpecifierUri, false, privateDnsObserver
         )
         if (HardDnsBlockManager.isEnabled(this)) {
-            DnsPolicyManager.setFamilyDns(this)
+            DnsPolicyManager.setFilterDns(this)
         }
+        DnsAutoSetup.onStarted = { handler.post(dnsAutoSetupRunnable) }
+        if (DnsAutoSetup.isRunning()) handler.post(dnsAutoSetupRunnable)
         val filter = IntentFilter().apply {
             addAction(Intent.ACTION_SCREEN_OFF)
             addAction(Intent.ACTION_SCREEN_ON)
@@ -206,6 +210,7 @@ class DnsLockAccessibilityService : AccessibilityService() {
         } catch (_: IllegalArgumentException) {
         }
         contentResolver.unregisterContentObserver(privateDnsObserver)
+        DnsAutoSetup.onStarted = null
         handler.removeCallbacksAndMessages(null)
         DoomscrollReminderOverlay.hide()
         lockAllAlbums()
@@ -214,6 +219,10 @@ class DnsLockAccessibilityService : AccessibilityService() {
 
     override fun onAccessibilityEvent(event: AccessibilityEvent?) {
         event ?: return
+
+        if (DnsAutoSetup.isRunning() && event.packageName?.toString() in settingsPackages) {
+            runDnsAutoSetup()
+        }
 
         when (event.eventType) {
             AccessibilityEvent.TYPE_WINDOW_STATE_CHANGED -> {
@@ -308,7 +317,7 @@ class DnsLockAccessibilityService : AccessibilityService() {
         if (!HardDnsBlockManager.isEnabled(this)) return
         if (now < hardDnsKickSuppressUntil.getOrDefault(pkg, 0L)) return
 
-        if (!DnsPolicyManager.setFamilyDns(this)) {
+        if (!DnsPolicyManager.setFilterDns(this)) {
             kickHardDnsBrowser(pkg, now) { ProtectionInfoPopup.showHardDnsFilterOff(this) }
             return
         }
@@ -2111,12 +2120,22 @@ class DnsLockAccessibilityService : AccessibilityService() {
         }
     }
 
+    /** One-tap filter DNS setup: fills in the system Private DNS screen (see [DnsAutoSetup]). */
+    private fun runDnsAutoSetup() {
+        handler.removeCallbacks(dnsAutoSetupRunnable)
+        if (dnsAutomator.tick()) {
+            handler.postDelayed(dnsAutoSetupRunnable, DNS_AUTO_SETUP_TICK_MS)
+        }
+    }
+
     private fun evaluateAndDismiss(fromRecheck: Boolean) {
         if (!PasswordManager.isDnsScreenLockEnabled(this)) return
         if (PasswordManager.isDnsUnlocked(this)) return
+        // Blanket is setting the filter DNS itself (only while it is not active yet).
+        if (DnsAutoSetup.isGuardSuspended(this)) return
         // Hard block without the adb grant: leave the screen open so the filter DNS
         // can be set again. Browsers stay closed until it is.
-        if (HardDnsBlockManager.isEnabled(this) && !DnsPolicyManager.setFamilyDns(this)) return
+        if (HardDnsBlockManager.isEnabled(this) && !DnsPolicyManager.setFilterDns(this)) return
 
         val isTarget = hasTargetScreenTitle()
 
@@ -2383,6 +2402,7 @@ class DnsLockAccessibilityService : AccessibilityService() {
     companion object {
         private const val SAFE_REDIRECT_URL = "https://www.google.com"
         private const val DISMISS_COOLDOWN_MS = 600L
+        private const val DNS_AUTO_SETUP_TICK_MS = 400L
         private const val BLOCKED_APP_SUPPRESS_MS = 4_000L
         private const val BLOCKED_SITE_SUPPRESS_MS = 5_000L
         private const val REDIRECT_LOCK_MS = 2_500L
