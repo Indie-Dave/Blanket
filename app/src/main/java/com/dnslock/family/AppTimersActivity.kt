@@ -23,12 +23,14 @@ import android.widget.Toast
 import androidx.appcompat.app.AlertDialog
 import androidx.appcompat.app.AppCompatActivity
 import java.util.Calendar
+import java.util.Date
 import java.util.concurrent.Executors
 
 class AppTimersActivity : AppCompatActivity() {
 
     private lateinit var usageAccessStatusText: TextView
     private lateinit var openUsageAccessButton: Button
+    private lateinit var surveyHistoryButton: Button
     private lateinit var searchInput: EditText
     private lateinit var loadingBar: ProgressBar
     private lateinit var listView: ListView
@@ -48,6 +50,7 @@ class AppTimersActivity : AppCompatActivity() {
 
         usageAccessStatusText = findViewById(R.id.usageAccessStatusText)
         openUsageAccessButton = findViewById(R.id.openUsageAccessButton)
+        surveyHistoryButton = findViewById(R.id.surveyHistoryButton)
         searchInput = findViewById(R.id.appTimerSearchInput)
         loadingBar = findViewById(R.id.appTimersLoading)
         listView = findViewById(R.id.appTimersList)
@@ -58,6 +61,8 @@ class AppTimersActivity : AppCompatActivity() {
         openUsageAccessButton.setOnClickListener {
             UsageStatsHelper.openUsageAccessSettings(this)
         }
+
+        surveyHistoryButton.setOnClickListener { showSurveyHistory() }
 
         searchInput.addTextChangedListener(object : TextWatcher {
             override fun beforeTextChanged(s: CharSequence?, start: Int, count: Int, after: Int) = Unit
@@ -75,6 +80,7 @@ class AppTimersActivity : AppCompatActivity() {
         super.onResume()
         DeviceAuth.requireUnlock(this) {
             refreshUsageAccessStatus()
+            refreshSurveyHistoryButton()
             showCachedAppsImmediately()
             loadAppsAsync()
         }
@@ -228,15 +234,20 @@ class AppTimersActivity : AppCompatActivity() {
                     cleaned.toSet() == entry.blockWindows.toSet()
                 if (unchanged) return@setPositiveButton
 
-                // Every change to a timer or blocked times goes through the question form.
-                ChangeReflectionDialog.show(
-                    activity = this,
-                    changeSummary = describeChange(entry, total, cleaned),
-                    loosening = AppTimersManager.isLoosening(
-                        entry.limitMinutes, entry.blockWindows, total, cleaned
-                    ),
-                    onConfirmed = { saveTimer(entry, total, cleaned) }
+                val save = { saveTimer(entry, total, cleaned) }
+                val loosening = AppTimersManager.isLoosening(
+                    entry.limitMinutes, entry.blockWindows, total, cleaned
                 )
+                if (loosening) {
+                    ChangeReflectionDialog.show(
+                        activity = this,
+                        changeSummary = describeChange(entry, total, cleaned),
+                        onConfirmed = save
+                    )
+                } else {
+                    // New, lower or stricter limits apply right away.
+                    save()
+                }
             }
             .setNeutralButton(R.string.remove_app_timer) { _, _ ->
                 val doRemove = {
@@ -378,7 +389,33 @@ class AppTimersActivity : AppCompatActivity() {
         return AppTimersManager.BlockWindow(start, end)
     }
 
+    private fun refreshSurveyHistoryButton() {
+        surveyHistoryButton.visibility =
+            if (ChangeSurveyLog.getAll(this).isEmpty()) View.GONE else View.VISIBLE
+    }
+
+    private fun showSurveyHistory() {
+        val format = java.text.DateFormat.getDateTimeInstance(
+            java.text.DateFormat.MEDIUM, java.text.DateFormat.SHORT
+        )
+        val entries = ChangeSurveyLog.getAll(this).asReversed().map {
+            getString(
+                R.string.survey_history_entry,
+                format.format(Date(it.timeMs)),
+                it.change,
+                getString(it.reason.labelRes),
+                getString(it.tomorrow.labelRes)
+            )
+        }
+        AlertDialog.Builder(this)
+            .setTitle(R.string.survey_history_button)
+            .setMessage(entries.joinToString("\n\n"))
+            .setPositiveButton(android.R.string.ok, null)
+            .show()
+    }
+
     private fun rebuildFromCache() {
+        refreshSurveyHistoryButton()
         val cached = InstalledAppsCache.getAppsIfReady() ?: return
         allApps = AppTimersManager.buildEntries(this, cached, usageMap)
         applyFilter()

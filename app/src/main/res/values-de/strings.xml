@@ -118,7 +118,7 @@
 
     <string name="app_timers_title">App-Timer</string>
     <string name="app_timers_home_summary">Tägliches Zeitlimit oder Sperre zu bestimmten Uhrzeiten. Kein Passwort nötig — jederzeit ändern.</string>
-    <string name="app_timers_summary">App wählen, um ein Tageslimit und optionale Sperrzeiten zu setzen. Verbleibende Zeit ist immer Limit minus heutige Nutzungszeit vom Telefon (dieselbe Quelle wie Digital Wellbeing). Ist das Limit erreicht oder eine Sperrzeit aktiv, schließt Blanket die App. Tages-Timer werden um Mitternacht zurückgesetzt. Kein Passwort nötig, aber vor jeder Änderung kommen ein paar Fragen.</string>
+    <string name="app_timers_summary">App wählen, um ein Tageslimit und optionale Sperrzeiten zu setzen. Verbleibende Zeit ist immer Limit minus heutige Nutzungszeit vom Telefon (dieselbe Quelle wie Digital Wellbeing). Ist das Limit erreicht oder eine Sperrzeit aktiv, schließt Blanket die App. Tages-Timer werden um Mitternacht zurückgesetzt. Kein Passwort nötig. Ein Limit zu senken gilt sofort; für mehr Zeit kommt erst eine kurze Umfrage mit zwei Fragen.</string>
     <string name="app_timers_search_hint">Apps suchen</string>
     <string name="manage_app_timers">App-Timer verwalten</string>
     <string name="open_usage_access_settings">Nutzungszugriff aktivieren</string>
@@ -255,31 +255,20 @@ Konnte nicht geprüft werden (weiter erlaubt): %1$s</string>
     <!-- Fragebogen, bevor eine App mehr Zeit bekommt -->
     <string name="reflection_title">Kurz innehalten</string>
     <string name="reflection_intro">Du willst dir mehr Bildschirmzeit geben. Antworte ehrlich — es geht um dich.</string>
-    <string name="reflection_intro_stricter">Du machst deine Limits strenger — gut so. Nimm dir kurz Zeit, um sicher zu sein.</string>
-    <string name="reflection_stricter_too_much">Ich nutze diese App zu viel</string>
-    <string name="reflection_stricter_focus">Ich will mich konzentrieren (Schule, Arbeit, Schlaf)</string>
-    <string name="reflection_stricter_asked">Jemand hat mich darum gebeten</string>
-    <string name="reflection_stricter_trying">Ich probiere es nur aus</string>
-    <string name="reflection_q_plan_stricter">Was machst du mit der gesparten Zeit?</string>
-    <string name="reflection_plan_hint_stricter">z. B. lesen, rausgehen, früher schlafen</string>
-    <string name="reflection_cancel_stricter">Nicht ändern</string>
     <string name="reflection_q_why">Warum willst du das ändern?</string>
     <string name="reflection_why_need">Ich brauche es für etwas Bestimmtes (Schule, Arbeit, eine Nachricht)</string>
     <string name="reflection_why_relax">Ich will mich bewusst entspannen</string>
     <string name="reflection_why_bored">Mir ist langweilig</string>
     <string name="reflection_why_more">Ich will nur noch ein paar Minuten</string>
-    <string name="reflection_q_plan">Was genau machst du mit der zusätzlichen Zeit?</string>
-    <string name="reflection_plan_hint">z. B. die Vorlesung für die Prüfung morgen ansehen</string>
     <string name="reflection_q_tomorrow">Wirst du morgen froh über diese Änderung sein?</string>
     <string name="reflection_tomorrow_yes">Ja</string>
     <string name="reflection_tomorrow_unsure">Weiß nicht</string>
     <string name="reflection_tomorrow_no">Eher nicht</string>
-    <string name="reflection_q_phrase">Tippe \"%1$s\" zur Bestätigung</string>
-    <string name="reflection_phrase">Ich entscheide mich bewusst dafür</string>
     <string name="reflection_doomscroll_warning">Das klingt nach Doomscrolling. Der Feed ist später auch noch da — leg das Handy erst einmal 10 Minuten weg.</string>
     <string name="reflection_confirm">Trotzdem ändern</string>
-    <string name="reflection_confirm_wait">Trotzdem ändern (%1$d)</string>
     <string name="reflection_cancel">Limit behalten</string>
+    <string name="survey_history_button">Frühere Umfrage-Antworten</string>
+    <string name="survey_history_entry">%1$s\n%2$s\nWarum: %3$s\nMorgen froh: %4$s</string>
     <string name="reflection_value_none">keins</string>
     <string name="reflection_change_app">%1$s</string>
     <string name="reflection_change_limit">Tageslimit: %1$s → %2$s</string>
