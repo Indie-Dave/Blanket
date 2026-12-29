@@ -1,29 +1,48 @@
 package com.dnslock.family
 
+import android.annotation.SuppressLint
 import android.content.Context
 import android.graphics.PixelFormat
 import android.os.Handler
 import android.os.Looper
+import android.os.SystemClock
 import android.view.Gravity
 import android.view.LayoutInflater
+import android.view.MotionEvent
+import android.view.VelocityTracker
 import android.view.View
+import android.view.ViewConfiguration
 import android.view.WindowManager
 import android.widget.TextView
+import kotlin.math.abs
 
+/**
+ * Banner that explains why Blanket just closed or blocked something. It goes away
+ * by itself after a few seconds, on tap, or when swiped left, right or up.
+ */
 object ProtectionInfoPopup {
 
     private val handler = Handler(Looper.getMainLooper())
     private var overlayView: View? = null
     private var windowManager: WindowManager? = null
     private var dismissRunnable: Runnable? = null
-    private var lastAlertKey: String? = null
-    private var lastAlertAt = 0L
+    private var currentAlertKey: String? = null
+    private var mutedAlertKey: String? = null
+    private var mutedUntil = 0L
 
     fun showBlockedApp(context: Context, appName: String, blockedKeyword: String) {
         show(
             context = context,
             title = context.getString(R.string.app_closed_title),
             message = context.getString(R.string.app_closed_blocked_reason, appName, blockedKeyword)
+        )
+    }
+
+    fun showPermanentlyBlockedApp(context: Context, appName: String) {
+        show(
+            context = context,
+            title = context.getString(R.string.app_closed_title),
+            message = context.getString(R.string.app_closed_permanent_reason, appName)
         )
     }
 
@@ -129,24 +148,25 @@ object ProtectionInfoPopup {
         )
     }
 
-    private fun show(context: Context, title: String, message: String) {
-        val alertKey = "$title|$message"
-        val now = System.currentTimeMillis()
-        if (alertKey == lastAlertKey && now - lastAlertAt < ALERT_DEBOUNCE_MS) return
+    /** Takes the banner down right away (e.g. when the screen turns off). */
+    fun hide() {
+        handler.post { overlayView?.let { dismiss(it, ALERT_REPEAT_MS) } }
+    }
 
+    private fun show(context: Context, title: String, message: String) {
         handler.post {
-            if (alertKey == lastAlertKey && System.currentTimeMillis() - lastAlertAt < ALERT_DEBOUNCE_MS) {
-                return@post
-            }
-            lastAlertKey = alertKey
-            lastAlertAt = System.currentTimeMillis()
+            val alertKey = "$title|$message"
+            // Same banner still up: leave it alone so its timeout keeps running.
+            if (overlayView != null && alertKey == currentAlertKey) return@post
+            if (alertKey == mutedAlertKey && SystemClock.elapsedRealtime() < mutedUntil) return@post
 
             removeOverlay()
 
             val view = LayoutInflater.from(context).inflate(R.layout.protection_alert_overlay, null)
             view.findViewById<TextView>(R.id.alertTitle).text = title
             view.findViewById<TextView>(R.id.alertMessage).text = message
-            view.setOnClickListener { removeOverlay() }
+            view.setOnClickListener { dismiss(view, USER_DISMISS_MUTE_MS) }
+            attachSwipeToDismiss(view)
 
             val wm = context.getSystemService(WindowManager::class.java)
             val topInset = (56 * context.resources.displayMetrics.density).toInt()
@@ -162,22 +182,139 @@ object ProtectionInfoPopup {
                 y = topInset
             }
 
-            wm.addView(view, params)
+            try {
+                wm.addView(view, params)
+            } catch (_: WindowManager.BadTokenException) {
+                return@post
+            } catch (_: IllegalStateException) {
+                return@post
+            }
             overlayView = view
             windowManager = wm
-
-            dismissRunnable = Runnable { removeOverlay() }
-            handler.postDelayed(dismissRunnable!!, ALERT_TIMEOUT_MS)
+            currentAlertKey = alertKey
+            scheduleTimeout(view)
         }
     }
 
-    private fun removeOverlay() {
-        dismissRunnable?.let { handler.removeCallbacks(it) }
-        dismissRunnable = null
+    /** Swipe left, right or up to throw the banner away; a tap goes to the click listener. */
+    @SuppressLint("ClickableViewAccessibility") // Taps still go through performClick().
+    private fun attachSwipeToDismiss(view: View) {
+        val config = ViewConfiguration.get(view.context)
+        val touchSlop = config.scaledTouchSlop
+        val minFling = config.scaledMinimumFlingVelocity * 4
+        var downX = 0f
+        var downY = 0f
+        var dragging = false
+        var horizontal = false
+        var tracker: VelocityTracker? = null
 
+        // The view moves under the finger, so track in screen coordinates.
+        fun track(event: MotionEvent) {
+            val copy = MotionEvent.obtain(event)
+            copy.setLocation(event.rawX, event.rawY)
+            tracker?.addMovement(copy)
+            copy.recycle()
+        }
+
+        fun follow(v: View, event: MotionEvent) {
+            val dx = event.rawX - downX
+            val dy = event.rawY - downY
+            if (!dragging && (abs(dx) > touchSlop || abs(dy) > touchSlop)) {
+                dragging = true
+                horizontal = abs(dx) >= abs(dy)
+            }
+            if (dragging) {
+                if (horizontal) {
+                    v.translationX = dx
+                    v.alpha = 1f - (abs(dx) / v.width.coerceAtLeast(1)).coerceIn(0f, 0.8f)
+                } else {
+                    v.translationY = dy.coerceAtMost(0f)
+                }
+            }
+        }
+
+        view.setOnTouchListener { v, event ->
+            when (event.actionMasked) {
+                MotionEvent.ACTION_DOWN -> {
+                    cancelTimeout()
+                    v.animate().cancel()
+                    downX = event.rawX
+                    downY = event.rawY
+                    dragging = false
+                    tracker?.recycle()
+                    tracker = VelocityTracker.obtain()
+                    track(event)
+                }
+
+                MotionEvent.ACTION_MOVE -> {
+                    track(event)
+                    follow(v, event)
+                }
+
+                MotionEvent.ACTION_UP -> {
+                    track(event)
+                    // On a busy phone the last moves can be missing, so count the release point too.
+                    follow(v, event)
+                    tracker?.computeCurrentVelocity(1_000)
+                    val velocity = tracker?.let { if (horizontal) it.xVelocity else it.yVelocity } ?: 0f
+                    tracker?.recycle()
+                    tracker = null
+
+                    val offset = if (horizontal) v.translationX else v.translationY
+                    val size = (if (horizontal) v.width else v.height).coerceAtLeast(1)
+                    when {
+                        !dragging -> v.performClick()
+                        shouldDismissSwipe(offset, size, velocity, minFling) -> {
+                            val target = if (offset < 0f) -size.toFloat() else size.toFloat()
+                            val exit = v.animate().alpha(0f).setDuration(SWIPE_OUT_MS)
+                            if (horizontal) exit.translationX(target) else exit.translationY(target)
+                            exit.withEndAction { dismiss(v, USER_DISMISS_MUTE_MS) }
+                        }
+                        else -> settleBack(v)
+                    }
+                }
+
+                MotionEvent.ACTION_CANCEL -> {
+                    tracker?.recycle()
+                    tracker = null
+                    settleBack(v)
+                }
+            }
+            true
+        }
+    }
+
+    private fun settleBack(view: View) {
+        view.animate().translationX(0f).translationY(0f).alpha(1f).setDuration(SWIPE_OUT_MS)
+        scheduleTimeout(view)
+    }
+
+    private fun scheduleTimeout(view: View) {
+        cancelTimeout()
+        val runnable = Runnable { dismiss(view, ALERT_REPEAT_MS) }
+        dismissRunnable = runnable
+        handler.postDelayed(runnable, ALERT_TIMEOUT_MS)
+    }
+
+    private fun cancelTimeout() {
+        dismissRunnable?.let(handler::removeCallbacks)
+        dismissRunnable = null
+    }
+
+    /** Removes [view] if it is still the current banner and mutes the same alert for [muteMs]. */
+    private fun dismiss(view: View, muteMs: Long) {
+        if (view !== overlayView) return
+        mutedAlertKey = currentAlertKey
+        mutedUntil = SystemClock.elapsedRealtime() + muteMs
+        removeOverlay()
+    }
+
+    private fun removeOverlay() {
+        cancelTimeout()
+        currentAlertKey = null
         val view = overlayView ?: return
         try {
-            windowManager?.removeView(view)
+            windowManager?.removeViewImmediate(view)
         } catch (_: IllegalArgumentException) {
         }
         overlayView = null
@@ -185,5 +322,18 @@ object ProtectionInfoPopup {
     }
 
     private const val ALERT_TIMEOUT_MS = 6_000L
-    private const val ALERT_DEBOUNCE_MS = 4_000L
+
+    /** The same alert stays quiet this long after it timed out / after the user dismissed it. */
+    private const val ALERT_REPEAT_MS = 2_000L
+    private const val USER_DISMISS_MUTE_MS = 8_000L
+    private const val SWIPE_OUT_MS = 150L
+}
+
+private const val SWIPE_DISMISS_FRACTION = 0.3f
+
+/** Far enough, or a quick flick in the direction the banner was dragged. */
+internal fun shouldDismissSwipe(offset: Float, size: Int, velocity: Float, minFling: Int): Boolean {
+    if (offset == 0f) return false
+    if (abs(offset) > size * SWIPE_DISMISS_FRACTION) return true
+    return abs(velocity) > minFling && (velocity < 0f) == (offset < 0f)
 }

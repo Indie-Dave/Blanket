@@ -11,6 +11,7 @@
     <string name="block_list_tab_apps">Apps</string>
     <string name="block_list_tab_websites">Websites</string>
     <string name="block_list_tab_keywords">Keywords</string>
+    <string name="block_list_tab_permanent">Permanent</string>
     <string name="blocked_apps_title">Blocked apps</string>
     <string name="blocked_apps_hint">Enter app name (e.g. Chrome, YouTube)</string>
     <string name="add_blocked_app">Add to list</string>
@@ -20,6 +21,7 @@
     <string name="blocked_app_duplicate">%1$s is already on the list</string>
     <string name="app_closed_title">App closed</string>
     <string name="app_closed_blocked_reason">%1$s was closed because it matched your blocklist keyword \"%2$s\".</string>
+    <string name="app_closed_permanent_reason">%1$s is on your permanent block list.</string>
     <string name="app_closed_uninstall_reason">Uninstalling Blanket is not allowed while protection is active.</string>
     <string name="force_stop_blocked_title">App info blocked</string>
     <string name="force_stop_blocked_reason">Blanket\'s app info screen is not allowed while protection is active.</string>
@@ -232,7 +234,8 @@ Or let Blanket set it itself by running this once from a computer with USB debug
 • DNS settings and browser Secure DNS settings are blocked for good. Your password will no longer unlock them.
 • Blanket\'s accessibility service can no longer be turned off with your password.
 • Every browser is opened once to check which DNS it really uses. Browsers that bypass the filter are closed whenever they are opened.
-• Browsers are closed whenever the filter DNS is not active.</string>
+• Browsers are closed whenever the filter DNS is not active.
+• Apps and websites on the Permanent block list can no longer be removed from it.</string>
     <string name="hard_dns_confirm_button">Hard block permanently</string>
     <string name="hard_dns_check_started">Checking %1$d browser(s). Don\'t touch the phone until Blanket comes back.</string>
     <string name="hard_dns_check_running">A browser check is already running</string>
@@ -302,4 +305,14 @@ Could not be checked (still allowed): %1$s</string>
     <string name="doomscroll_close_app">Close %1$s</string>
     <string name="doomscroll_keep_scrolling">Keep scrolling</string>
     <string name="doomscroll_keep_scrolling_wait">Keep scrolling (%1$d)</string>
+
+    <!-- Permanent block list (can't be removed under the hard DNS block) -->
+    <string name="permanent_summary">Apps and websites you never want to use again. Once the hard DNS block is active, nothing can be removed from this list, not even with your password.</string>
+    <string name="permanent_status_unlocked">Hard DNS block is off: entries can still be removed.</string>
+    <string name="permanent_status_locked">🔒 Hard DNS block is active: entries can\'t be removed.</string>
+    <string name="permanent_add_app">Choose app to block</string>
+    <string name="permanent_site_invalid">Enter a full website address, e.g. youtube.com (google.com can\'t be blocked)</string>
+    <string name="permanent_confirm_title">Block %1$s permanently?</string>
+    <string name="permanent_confirm_message">The hard DNS block is active, so this can\'t be undone. Your password won\'t remove it.</string>
+    <string name="permanent_confirm_button">Block permanently</string>
 </resources>

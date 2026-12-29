@@ -14,7 +14,8 @@ import android.net.Uri
  * - DNS and browser Secure DNS settings screens stay blocked with no unlock window,
  * - Blanket's accessibility service can no longer be switched off with the password,
  * - every browser is checked (see [BrowserDnsCheck]); browsers that resolve through
- *   their own DNS instead of the filter are closed whenever they are opened.
+ *   their own DNS instead of the filter are closed whenever they are opened,
+ * - apps and websites on the permanent list ([PermanentBlockManager]) can't be removed.
  */
 object HardDnsBlockManager {
 

@@ -159,6 +159,7 @@ class DnsLockAccessibilityService : AccessibilityService() {
                     UsageStatsHelper.invalidateCache()
                     onTimerScreenOff()
                     DoomscrollReminderOverlay.hide()
+                    ProtectionInfoPopup.hide()
                 }
                 Intent.ACTION_SCREEN_ON,
                 Intent.ACTION_USER_PRESENT -> {
@@ -213,6 +214,7 @@ class DnsLockAccessibilityService : AccessibilityService() {
         DnsAutoSetup.onStarted = null
         handler.removeCallbacksAndMessages(null)
         DoomscrollReminderOverlay.hide()
+        ProtectionInfoPopup.hide()
         lockAllAlbums()
         super.onDestroy()
     }
@@ -1299,6 +1301,7 @@ class DnsLockAccessibilityService : AccessibilityService() {
 
         if (event.eventType == AccessibilityEvent.TYPE_WINDOW_STATE_CHANGED) {
             lastAppInfoExtraTexts.clear()
+            if (!canDescribeAppInfo(event)) return
             event.text?.forEach { chunk ->
                 chunk?.toString()?.trim()?.takeIf { it.isNotEmpty() }?.let {
                     lastAppInfoExtraTexts.add(it)
@@ -1310,8 +1313,19 @@ class DnsLockAccessibilityService : AccessibilityService() {
         }
     }
 
+    /**
+     * Only system windows can be the App info screen. Blanket's own banner says
+     * "Blanket's app info screen…", and reading that back would block (and show
+     * the banner) again and again.
+     */
+    private fun canDescribeAppInfo(event: AccessibilityEvent): Boolean {
+        val pkg = event.packageName?.toString() ?: return true
+        return ForceStopGuard.isRelevantPackage(pkg)
+    }
+
     private fun extraAppInfoTexts(event: AccessibilityEvent?): List<String> {
         val extras = ArrayList<String>(lastAppInfoExtraTexts)
+        if (event != null && !canDescribeAppInfo(event)) return extras
         event?.text?.forEach { chunk ->
             chunk?.toString()?.trim()?.takeIf { it.isNotEmpty() }?.let { extras.add(it) }
         }
@@ -1364,7 +1378,9 @@ class DnsLockAccessibilityService : AccessibilityService() {
 
     private fun maybeDismissBlockedApp(pkg: String, windowTitle: String? = null) {
         if (pkg == packageName) return
-        val matchedKeyword = BlockedAppsManager.findMatchingBlockedName(this, pkg, windowTitle) ?: return
+        val permanent = PermanentBlockManager.isAppBlocked(this, pkg)
+        val matchedKeyword = BlockedAppsManager.findMatchingBlockedName(this, pkg, windowTitle)
+        if (!permanent && matchedKeyword == null) return
 
         val now = System.currentTimeMillis()
         if (now < blockedSuppressUntil.getOrDefault(pkg, 0L)) return
@@ -1372,7 +1388,15 @@ class DnsLockAccessibilityService : AccessibilityService() {
         if (performGlobalAction(GLOBAL_ACTION_HOME)) {
             blockedSuppressUntil[pkg] = now + BLOCKED_APP_SUPPRESS_MS
             val appName = BlockedAppsManager.getAppDisplayName(this, pkg, windowTitle)
-            ProtectionInfoPopup.showBlockedApp(this, appName, matchedKeyword)
+            if (permanent || matchedKeyword == null) {
+                ProtectionInfoPopup.showPermanentlyBlockedApp(this, appName)
+            } else {
+                ProtectionInfoPopup.showBlockedApp(this, appName, matchedKeyword)
+            }
+            // Reopened during the suppress window: that open sent no further event.
+            handler.postDelayed({
+                if (isTimedAppStillForeground(pkg)) maybeDismissBlockedApp(pkg, findWindowTitle())
+            }, BLOCKED_APP_SUPPRESS_MS + 100L)
         }
     }
 

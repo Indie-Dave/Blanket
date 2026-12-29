@@ -33,17 +33,19 @@ object BlockedSitesManager {
     }
 
     /**
-     * Returns the blocked domain that matches the host of the given address-bar
+     * Returns the blocked domain (normal or permanent list) that matches the host of the given address-bar
      * text, or null. The text may be a full URL ("https://m.youtube.com/watch?v=...")
      * or a bare host. Only the host counts, so a blocked domain that merely appears
      * in a path or query (e.g. a search for it) does not match.
      */
-    fun findMatchingDomain(context: Context, addressBarText: String?): String? {
-        val text = addressBarText?.trim().orEmpty()
-        if (text.isEmpty()) return null
+    fun findMatchingDomain(context: Context, addressBarText: String?): String? =
+        findMatchingDomain(
+            PermanentBlockManager.getSites(context) + readDomains(context), addressBarText
+        )
 
-        val blocked = readDomains(context)
-        if (blocked.isEmpty()) return null
+    internal fun findMatchingDomain(blocked: Set<String>, addressBarText: String?): String? {
+        val text = addressBarText?.trim().orEmpty()
+        if (text.isEmpty() || blocked.isEmpty()) return null
 
         val host = extractHost(text) ?: return null
         return blocked.firstOrNull { domain -> hostMatches(domain, host) }

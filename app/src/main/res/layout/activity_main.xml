@@ -435,7 +435,11 @@
                     android:layout_weight="1"
                     android:insetTop="0dp"
                     android:insetBottom="0dp"
+                    android:letterSpacing="0"
+                    android:maxLines="1"
+                    android:paddingHorizontal="2dp"
                     android:text="@string/block_list_tab_apps"
+                    android:textAllCaps="false"
                     android:textSize="12sp" />
 
                 <com.google.android.material.button.MaterialButton
@@ -446,7 +450,11 @@
                     android:layout_weight="1"
                     android:insetTop="0dp"
                     android:insetBottom="0dp"
+                    android:letterSpacing="0"
+                    android:maxLines="1"
+                    android:paddingHorizontal="2dp"
                     android:text="@string/block_list_tab_websites"
+                    android:textAllCaps="false"
                     android:textSize="12sp" />
 
                 <com.google.android.material.button.MaterialButton
@@ -457,7 +465,26 @@
                     android:layout_weight="1"
                     android:insetTop="0dp"
                     android:insetBottom="0dp"
+                    android:letterSpacing="0"
+                    android:maxLines="1"
+                    android:paddingHorizontal="2dp"
                     android:text="@string/block_list_tab_keywords"
+                    android:textAllCaps="false"
+                    android:textSize="12sp" />
+
+                <com.google.android.material.button.MaterialButton
+                    android:id="@+id/blockListTabPermanent"
+                    style="@style/Widget.MaterialComponents.Button.OutlinedButton"
+                    android:layout_width="0dp"
+                    android:layout_height="wrap_content"
+                    android:layout_weight="1"
+                    android:insetTop="0dp"
+                    android:insetBottom="0dp"
+                    android:letterSpacing="0"
+                    android:maxLines="1"
+                    android:paddingHorizontal="2dp"
+                    android:text="@string/block_list_tab_permanent"
+                    android:textAllCaps="false"
                     android:textSize="12sp" />
 
             </com.google.android.material.button.MaterialButtonToggleGroup>
@@ -586,6 +613,97 @@
 
                 <LinearLayout
                     android:id="@+id/blockedKeywordsListContainer"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:orientation="vertical" />
+
+            </LinearLayout>
+
+            <LinearLayout
+                android:id="@+id/blockListPermanentPanel"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:orientation="vertical"
+                android:visibility="gone">
+
+                <TextView
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:layout_marginBottom="8dp"
+                    android:text="@string/permanent_summary"
+                    android:textSize="12sp" />
+
+                <TextView
+                    android:id="@+id/permanentStatusText"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:layout_marginBottom="16dp"
+                    android:textSize="14sp" />
+
+                <TextView
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:layout_marginBottom="8dp"
+                    android:text="@string/block_list_tab_apps"
+                    android:textSize="14sp"
+                    android:textStyle="bold" />
+
+                <Button
+                    android:id="@+id/addPermanentAppButton"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:layout_marginBottom="16dp"
+                    android:text="@string/permanent_add_app" />
+
+                <TextView
+                    android:id="@+id/permanentAppsEmptyText"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:text="@string/blocked_apps_empty"
+                    android:textSize="14sp" />
+
+                <LinearLayout
+                    android:id="@+id/permanentAppsListContainer"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:orientation="vertical" />
+
+                <TextView
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="24dp"
+                    android:layout_marginBottom="8dp"
+                    android:text="@string/block_list_tab_websites"
+                    android:textSize="14sp"
+                    android:textStyle="bold" />
+
+                <EditText
+                    android:id="@+id/permanentSiteInput"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:layout_marginBottom="8dp"
+                    android:hint="@string/blocked_sites_hint"
+                    android:imeOptions="actionDone"
+                    android:importantForAutofill="no"
+                    android:inputType="textUri"
+                    android:maxLines="1" />
+
+                <Button
+                    android:id="@+id/addPermanentSiteButton"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:layout_marginBottom="16dp"
+                    android:text="@string/add_blocked_site" />
+
+                <TextView
+                    android:id="@+id/permanentSitesEmptyText"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:text="@string/blocked_sites_empty"
+                    android:textSize="14sp" />
+
+                <LinearLayout
+                    android:id="@+id/permanentSitesListContainer"
                     android:layout_width="match_parent"
                     android:layout_height="wrap_content"
                     android:orientation="vertical" />

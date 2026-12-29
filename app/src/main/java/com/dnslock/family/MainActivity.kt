@@ -29,6 +29,7 @@ class MainActivity : AppCompatActivity() {
     private lateinit var blockListAppsPanel: View
     private lateinit var blockListSitesPanel: View
     private lateinit var blockListKeywordsPanel: View
+    private lateinit var blockListPermanentPanel: View
     private lateinit var blockedAppNameInput: EditText
     private lateinit var blockedAppsEmptyText: TextView
     private lateinit var blockedAppsListContainer: LinearLayout
@@ -59,6 +60,7 @@ class MainActivity : AppCompatActivity() {
     private lateinit var hardDnsBlockButton: Button
     private lateinit var hardDnsSummaryText: TextView
     private lateinit var setup: SetupController
+    private lateinit var permanentBlocks: PermanentBlocksController
     private var showBrowserCheckSummary = false
 
     private var suppressDnsSwitchCallback = false
@@ -81,6 +83,7 @@ class MainActivity : AppCompatActivity() {
         blockListAppsPanel = findViewById(R.id.blockListAppsPanel)
         blockListSitesPanel = findViewById(R.id.blockListSitesPanel)
         blockListKeywordsPanel = findViewById(R.id.blockListKeywordsPanel)
+        blockListPermanentPanel = findViewById(R.id.blockListPermanentPanel)
         blockedAppNameInput = findViewById(R.id.blockedAppNameInput)
         blockedAppsEmptyText = findViewById(R.id.blockedAppsEmptyText)
         blockedAppsListContainer = findViewById(R.id.blockedAppsListContainer)
@@ -114,6 +117,7 @@ class MainActivity : AppCompatActivity() {
             refreshPasswordAndDnsStatus()
             refreshHardDnsStatus()
         }
+        permanentBlocks = PermanentBlocksController(this)
         hardDnsBlockButton.setOnClickListener { onHardDnsBlockClicked() }
         showBrowserCheckSummary =
             intent?.getBooleanExtra(BrowserDnsCheck.EXTRA_CHECK_FINISHED, false) == true
@@ -217,6 +221,8 @@ class MainActivity : AppCompatActivity() {
             if (checkedId == R.id.blockListTabWebsites) View.VISIBLE else View.GONE
         blockListKeywordsPanel.visibility =
             if (checkedId == R.id.blockListTabKeywords) View.VISIBLE else View.GONE
+        blockListPermanentPanel.visibility =
+            if (checkedId == R.id.blockListTabPermanent) View.VISIBLE else View.GONE
     }
 
     override fun onNewIntent(intent: Intent) {
@@ -244,6 +250,7 @@ class MainActivity : AppCompatActivity() {
             refreshBlockedAppsList()
             refreshBlockedSitesList()
             refreshBlockedKeywordsList()
+            permanentBlocks.refresh()
             refreshLockedAlbumsList()
             refreshPasswordAndDnsStatus()
             refreshShortFormSwitches()
@@ -483,6 +490,7 @@ class MainActivity : AppCompatActivity() {
                 refreshStatus()
                 refreshPasswordAndDnsStatus()
                 refreshHardDnsStatus()
+                permanentBlocks.refresh()
                 startBrowserCheck()
             }
             .show()
